@@ -110,7 +110,7 @@
           "value": "exam-prep"
         }
       ],
-      "destination": "/exam-prep",
+      "destination": "/exam-prep?",
       "permanent": true
     },
     {
@@ -127,7 +127,7 @@
           "value": "^(?<subject>[A-Za-z0-9]+)$"
         }
       ],
-      "destination": "/academic/$subject",
+      "destination": "/academic/$subject?",
       "permanent": true
     },
     {
@@ -139,7 +139,7 @@
           "value": "academic"
         }
       ],
-      "destination": "/academic",
+      "destination": "/academic?",
       "permanent": true
     }
   ],
