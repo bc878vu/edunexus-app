@@ -341,6 +341,26 @@ const Navbar = ({
   // always matches the page actually shown (desktop + mobile menu).
   const [navPath, setNavPath] = useState(() => (typeof window !== 'undefined' ? window.location.pathname : '/') || '/');
   useEffect(() => {
+    // Legacy ?page= URLs redirect server-side to pretty paths, but Vercel
+    // preserves the query string on the redirect, so the landing URL still
+    // carries ?page=academic&subject=CS101. Drop the legacy param once the
+    // pretty path already carries the same information, so the address bar
+    // (and any post-render URL Google records) is the clean canonical URL.
+    // Only `page` is removed; real params (subject/term/lectures on
+    // /exam-prep) are kept. The bare /?page=... URL is left alone — the
+    // server redirect owns that one.
+    try {
+      const legacyParams = new URLSearchParams(window.location.search || '');
+      if (legacyParams.has('page') && (window.location.pathname || '/') !== '/') {
+        const cleanPath = window.location.pathname || '/';
+        legacyParams.delete('page');
+        if (cleanPath.startsWith('/academic/')) legacyParams.delete('subject');
+        const cleanUrl = cleanPath + (legacyParams.toString() ? '?' + legacyParams.toString() : '') + (window.location.hash || '');
+        if (cleanUrl !== cleanPath + (window.location.search || '') + (window.location.hash || '')) {
+          window.history.replaceState({}, '', cleanUrl);
+        }
+      }
+    } catch (_) {}
     const syncNavPath = () => setNavPath(window.location.pathname || '/');
     window.addEventListener('popstate', syncNavPath);
     window.addEventListener('edunexus:navigation', syncNavPath);
