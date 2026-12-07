@@ -456,10 +456,10 @@ export default function ExamPaperCommunity({ user, subject, term, onPublished, h
           <strong>Review {shareIndex + 1} of {shareList.length} — {safe(shareList[shareIndex].subject, 12)} · {formatExamDate(shareList[shareIndex].examDate)}</strong>
           <p>Har review ke liye Next dabayein — agla review WhatsApp mein khul jaye ga.</p>
           <div className="edx-paper-share-queue-actions">
+            <button type="button" className="edx-paper-copy" onClick={stopShareAll}>Stop</button>
             {shareIndex + 1 >= shareList.length
               ? <button type="button" className="edx-paper-whatsapp" onClick={finishShareAll}>Done</button>
               : <a href={whatsAppReviewUrl(shareList[shareIndex + 1])} target="_blank" rel="noopener noreferrer" className="edx-paper-whatsapp" onClick={nextShare}><Share2 size={16} /> Next review</a>}
-            <button type="button" className="edx-paper-copy" onClick={stopShareAll}>Stop</button>
           </div>
           <p><a href={whatsAppReviewUrl(shareList[shareIndex])} target="_blank" rel="noopener noreferrer">WhatsApp na khula ho to is review ko dobara kholein</a></p>
         </>}

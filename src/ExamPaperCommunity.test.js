@@ -195,6 +195,23 @@ test('share all on WhatsApp walks the shown reviews one at a time', async () => 
   }
 });
 
+test('in the share-all panel Stop sits left of Next review', async () => {
+  const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {});
+  try {
+    render(<ExamPaperCommunity user={null} subject="MGT611" term="midterm"/>);
+    expect(await screen.findByText('Previously shared MGT611 final exam review')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Share all 2 on WhatsApp' }));
+    const actions = document.querySelector('.edx-paper-share-queue-actions');
+    expect(actions).not.toBeNull();
+    const controls = [...actions.children];
+    expect(controls).toHaveLength(2);
+    expect(controls[0].textContent).toMatch(/Stop/);
+    expect(controls[1].textContent).toMatch(/Next review/);
+  } finally {
+    clickSpy.mockRestore();
+  }
+});
+
 test('share queue survives a page reload while the user is in WhatsApp', async () => {
   // Mobile return-to-page: the tab is reloaded while the user sends a
   // review in WhatsApp, wiping React state. The panel must come back at
