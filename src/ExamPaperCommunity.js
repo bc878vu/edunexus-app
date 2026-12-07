@@ -312,7 +312,10 @@ export default function ExamPaperCommunity({ user, subject, term, onPublished, h
     return () => {active=false;};
   }, [reloadKey]);
   const reviews = useMemo(() => [...community,...legacy].filter(r =>
-    (allSubjects || courseCode(r.subject)===browseSubject) &&
+    // A typed course code is a PREFIX match: "MTH" shows MTH101/MTH202/
+    // MTH601, "CS" shows every CS subject, while a full code ("CS101")
+    // still matches only that subject. An empty code matches nothing.
+    (allSubjects || (browseSubject && courseCode(r.subject).startsWith(browseSubject))) &&
     (browseTerm==='all' || String(r.term||'').toLowerCase()===browseTerm) &&
     [r.subject,r.summary,r.topics,r.sharedBy,r.semester,r.examDate]
       .some(value => String(value||'').toLowerCase().includes(reviewSearch.trim().toLowerCase()))

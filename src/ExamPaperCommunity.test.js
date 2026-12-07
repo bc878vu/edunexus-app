@@ -78,13 +78,51 @@ test('old public reviews remain visible irrespective of MCQ subject/term selecti
   expect(await screen.findByText('Previously shared MGT611 final exam review')).toBeInTheDocument();
   expect(screen.getByText('Previously published CS620 paper review')).toBeInTheDocument();
   const controls = screen.getByRole('group',{name:'Find paper reviews'});
-  fireEvent.click(within(controls).getByLabelText('Show reviews for all subjects'));
+  // Filter by the course code typed in the field (the subject prop does not
+  // drive the feed filter): MGT611 stays, CS620 goes.
+  fireEvent.change(within(controls).getByLabelText('Course code'),{target:{value:'MGT611'}});
   expect(screen.getByText('Previously shared MGT611 final exam review')).toBeInTheDocument();
   expect(screen.queryByText('Previously published CS620 paper review')).not.toBeInTheDocument();
   fireEvent.change(within(controls).getByLabelText('Exam type'),{target:{value:'midterm'}});
   expect(screen.queryByText('Previously shared MGT611 final exam review')).not.toBeInTheDocument();
   fireEvent.click(within(controls).getByLabelText('Show reviews for all subjects'));
   expect(screen.getByText('Previously published CS620 paper review')).toBeInTheDocument();
+});
+
+test('a course-code prefix matches every subject in that category', async () => {
+  listCommunityReviews.mockResolvedValue([
+    posted('mth101','MTH101','midterm','MTH101 midterm review'),
+    posted('mth202','MTH202','midterm','MTH202 midterm review'),
+    posted('mth601','MTH601','finalterm','MTH601 finalterm review'),
+  ]);
+  listLegacyReviews.mockResolvedValue([
+    posted('cs101','CS101','midterm','CS101 midterm review'),
+    posted('cs201','CS201','midterm','CS201 midterm review'),
+  ]);
+  render(<ExamPaperCommunity user={null} subject="MTH101" term="midterm"/>);
+  expect(await screen.findByText('MTH101 midterm review')).toBeInTheDocument();
+  const controls = screen.getByRole('group',{name:'Find paper reviews'});
+  const codeInput = within(controls).getByLabelText('Course code');
+  // Prefix: "MTH" shows every MTH subject, no CS subject.
+  fireEvent.change(codeInput,{target:{value:'MTH'}});
+  expect(screen.getByText('MTH101 midterm review')).toBeInTheDocument();
+  expect(screen.getByText('MTH202 midterm review')).toBeInTheDocument();
+  expect(screen.getByText('MTH601 finalterm review')).toBeInTheDocument();
+  expect(screen.queryByText('CS101 midterm review')).not.toBeInTheDocument();
+  expect(screen.queryByText('CS201 midterm review')).not.toBeInTheDocument();
+  // Lowercase input is normalized: "mth" matches the same MTH reviews.
+  fireEvent.change(codeInput,{target:{value:'mth'}});
+  expect(screen.getByText('MTH101 midterm review')).toBeInTheDocument();
+  expect(screen.queryByText('CS101 midterm review')).not.toBeInTheDocument();
+  // A full code still matches only that subject.
+  fireEvent.change(codeInput,{target:{value:'CS101'}});
+  expect(screen.getByText('CS101 midterm review')).toBeInTheDocument();
+  expect(screen.queryByText('CS201 midterm review')).not.toBeInTheDocument();
+  expect(screen.queryByText('MTH101 midterm review')).not.toBeInTheDocument();
+  // An empty code matches nothing (use the checkbox to see everything again).
+  fireEvent.change(codeInput,{target:{value:''}});
+  expect(screen.queryByText('CS101 midterm review')).not.toBeInTheDocument();
+  expect(screen.queryByText('MTH101 midterm review')).not.toBeInTheDocument();
 });
 
 test('a previous private submission is visible only to its signed-in author, and never public by default', async () => {
