@@ -307,19 +307,20 @@ test('share-all panel renders even when the browser would report a blocked popup
   }
 });
 
-test('every WhatsApp share ends with the EduNexus channel link, while the review text itself stays unchanged', () => {
+test('every WhatsApp share ends with the EduNexus channel and group links, while the review text itself stays unchanged', () => {
   const review = posted('mth101', 'MTH101', 'midterm', 'MTH101 midterm review');
   const message = new URL(whatsAppReviewUrl(review)).searchParams.get('text');
-  // The channel link is attached to every shared message, after the
-  // existing share text — which stays byte-identical.
+  // Both links are attached to every shared message, after the existing
+  // share text — which stays byte-identical.
   expect(message.startsWith(examReviewText(review))).toBe(true);
-  expect(message.endsWith('\n\nJoin our WhatsApp Channel: https://whatsapp.com/channel/0029VbCDeqjG3R3aB64KIz45')).toBe(true);
-  // The stored/card review text itself is verbatim — no channel link in it.
+  expect(message.endsWith('\n\nJoin our WhatsApp Channel: https://whatsapp.com/channel/0029VbCDeqjG3R3aB64KIz45\nJoin our WhatsApp Group: https://chat.whatsapp.com/FqHhC0eSiD44IC0tLUMGPM?s=cl&p=a&iam=2')).toBe(true);
+  // The stored/card review text itself is verbatim — no channel/group link in it.
   expect(examReviewText(review)).not.toContain('whatsapp.com/channel');
+  expect(examReviewText(review)).not.toContain('chat.whatsapp.com');
   expect(examReviewText(review).endsWith('https://edunexus-app.vercel.app/paper-reviews')).toBe(true);
 });
 
-test('per-review Share and share-all Next both carry the channel link', async () => {
+test('per-review Share and share-all Next both carry the channel and group links', async () => {
   listCommunityReviews.mockResolvedValue([
     posted('mth101','MTH101','midterm','MTH101 midterm review'),
     posted('mth202','MTH202','midterm','MTH202 midterm review'),
@@ -329,18 +330,20 @@ test('per-review Share and share-all Next both carry the channel link', async ()
   try {
     render(<ExamPaperCommunity user={null} subject="MTH101" term="midterm"/>);
     expect(await screen.findByText('MTH101 midterm review')).toBeInTheDocument();
-    // Per-review Share on WhatsApp carries the channel link.
+    // Per-review Share on WhatsApp carries both links.
     const shareLinks = screen.getAllByRole('link', { name: 'Share on WhatsApp' });
     expect(shareLinks.length).toBeGreaterThan(0);
     shareLinks.forEach((link) => {
-      expect(new URL(link.getAttribute('href')).searchParams.get('text'))
-        .toContain('Join our WhatsApp Channel: https://whatsapp.com/channel/0029VbCDeqjG3R3aB64KIz45');
+      const text = new URL(link.getAttribute('href')).searchParams.get('text');
+      expect(text).toContain('Join our WhatsApp Channel: https://whatsapp.com/channel/0029VbCDeqjG3R3aB64KIz45');
+      expect(text).toContain('Join our WhatsApp Group: https://chat.whatsapp.com/FqHhC0eSiD44IC0tLUMGPM?s=cl&p=a&iam=2');
     });
-    // Share-all: the Next link for the second review carries it too.
+    // Share-all: the Next link for the second review carries both links too.
     fireEvent.click(screen.getByRole('button', { name: 'Share all 2 on WhatsApp' }));
     expect(screen.getByText(/Review 1 of 2/)).toBeInTheDocument();
-    expect(new URL(screen.getByRole('link', { name: 'Next review' }).getAttribute('href')).searchParams.get('text'))
-      .toContain('Join our WhatsApp Channel: https://whatsapp.com/channel/0029VbCDeqjG3R3aB64KIz45');
+    const nextText = new URL(screen.getByRole('link', { name: 'Next review' }).getAttribute('href')).searchParams.get('text');
+    expect(nextText).toContain('Join our WhatsApp Channel: https://whatsapp.com/channel/0029VbCDeqjG3R3aB64KIz45');
+    expect(nextText).toContain('Join our WhatsApp Group: https://chat.whatsapp.com/FqHhC0eSiD44IC0tLUMGPM?s=cl&p=a&iam=2');
   } finally {
     clickSpy.mockRestore();
   }
