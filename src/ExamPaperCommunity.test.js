@@ -45,6 +45,9 @@ const posted = (id, subject, term, summary) => ({
   difficulty:'moderate',createdAt:{toMillis:()=>Date.parse('2026-09-22')}
 });
 beforeEach(() => {
+  // A share queue persists in sessionStorage across remounts by design —
+  // clear it so tests never inherit a queue from an earlier test.
+  window.sessionStorage.clear();
   // CRA's Jest configuration resets mock implementations between tests.
   collection.mockImplementation((_db,...segments)=>({name:segments[segments.length-1]}));
   query.mockImplementation((reference,...constraints)=>({...reference,constraints}));
@@ -140,32 +143,76 @@ test('share all on WhatsApp walks the shown reviews one at a time', async () => 
   // navigate anywhere.
   const openedHrefs = [];
   const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { openedHrefs.push(this.getAttribute('href')); });
+  const storedQueue = () => JSON.parse(window.sessionStorage.getItem('edx-paper-share-queue-v1'));
   try {
     render(<ExamPaperCommunity user={null} subject="MTH101" term="midterm"/>);
     expect(await screen.findByText('MTH101 midterm review')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Share all 4 on WhatsApp' }));
     // The first review opens with the exact per-review share link, and the
-    // panel renders with a real "Open in WhatsApp" link for the same review.
+    // queue position is persisted for the return from WhatsApp.
     expect(openedHrefs).toHaveLength(1);
     expect(openedHrefs[0]).toBe(whatsAppReviewUrl(posted('mth101','MTH101','midterm','MTH101 midterm review')));
     expect(screen.getByText(/Review 1 of 4/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open in WhatsApp' })).toHaveAttribute('href', whatsAppReviewUrl(posted('mth101','MTH101','midterm','MTH101 midterm review')));
-    fireEvent.click(screen.getByRole('button', { name: 'Next review' }));
-    expect(openedHrefs).toHaveLength(2);
-    expect(openedHrefs[1]).toBe(whatsAppReviewUrl(posted('mth202','MTH202','midterm','MTH202 midterm review')));
+    expect(storedQueue()).toEqual({ ids: ['mth101', 'mth202', 'mth601', 'cs101'], index: 0 });
+    // ONE TAP PER REVIEW: the "Next review" control IS the WhatsApp link
+    // for the next review — one tap both advances and opens it.
+    const nextLink = () => screen.getByRole('link', { name: 'Next review' });
+    expect(nextLink()).toHaveAttribute('href', whatsAppReviewUrl(posted('mth202','MTH202','midterm','MTH202 midterm review')));
+    // The small retry link re-opens the CURRENT review only.
+    expect(screen.getByRole('link', { name: 'WhatsApp na khula ho to is review ko dobara kholein' })).toHaveAttribute('href', whatsAppReviewUrl(posted('mth101','MTH101','midterm','MTH101 midterm review')));
+    fireEvent.click(nextLink());
+    // The link itself opens the next review (no second programmatic open),
+    // the panel advances, and the persisted index follows.
+    expect(openedHrefs).toHaveLength(1);
     expect(screen.getByText(/Review 2 of 4/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open in WhatsApp' })).toHaveAttribute('href', whatsAppReviewUrl(posted('mth202','MTH202','midterm','MTH202 midterm review')));
-    fireEvent.click(screen.getByRole('button', { name: 'Next review' }));
+    expect(storedQueue()).toEqual({ ids: ['mth101', 'mth202', 'mth601', 'cs101'], index: 1 });
+    expect(nextLink()).toHaveAttribute('href', whatsAppReviewUrl(posted('mth601','MTH601','finalterm','MTH601 finalterm review')));
+    expect(screen.getByRole('link', { name: 'WhatsApp na khula ho to is review ko dobara kholein' })).toHaveAttribute('href', whatsAppReviewUrl(posted('mth202','MTH202','midterm','MTH202 midterm review')));
+    fireEvent.click(nextLink());
     expect(screen.getByText(/Review 3 of 4/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Next review' }));
+    fireEvent.click(nextLink());
     expect(screen.getByText(/Review 4 of 4/)).toBeInTheDocument();
-    // On the last review the action becomes Done; clicking it finishes.
+    // On the last review there is no next review: the control becomes Done.
+    expect(screen.queryByRole('link', { name: 'Next review' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.getByText(/Done — all 4 reviews opened on WhatsApp/)).toBeInTheDocument();
-    expect(openedHrefs).toHaveLength(4);
+    expect(openedHrefs).toHaveLength(1);
+    expect(window.sessionStorage.getItem('edx-paper-share-queue-v1')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByText(/Done — all 4 reviews/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Share all 4 on WhatsApp' })).toBeInTheDocument();
+  } finally {
+    clickSpy.mockRestore();
+  }
+});
+
+test('share queue survives a page reload while the user is in WhatsApp', async () => {
+  // Mobile return-to-page: the tab is reloaded while the user sends a
+  // review in WhatsApp, wiping React state. The panel must come back at
+  // the same position from the persisted queue.
+  listCommunityReviews.mockResolvedValue([
+    posted('mth101','MTH101','midterm','MTH101 midterm review'),
+    posted('mth202','MTH202','midterm','MTH202 midterm review'),
+  ]);
+  listLegacyReviews.mockResolvedValue([]);
+  const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {});
+  try {
+    render(<ExamPaperCommunity user={null} subject="MTH101" term="midterm"/>);
+    expect(await screen.findByText('MTH101 midterm review')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Share all 2 on WhatsApp' }));
+    expect(screen.getByText(/Review 1 of 2/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Next review' }));
+    expect(screen.getByText(/Review 2 of 2/)).toBeInTheDocument();
+    expect(JSON.parse(window.sessionStorage.getItem('edx-paper-share-queue-v1'))).toEqual({ ids: ['mth101', 'mth202'], index: 1 });
+    // Simulate the reload: unmount and mount a fresh component instance.
+    cleanup();
+    render(<ExamPaperCommunity user={null} subject="MTH101" term="midterm"/>);
+    expect(await screen.findByText(/Review 2 of 2/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Next review' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(screen.queryByText(/Review 2 of 2/)).not.toBeInTheDocument();
+    expect(window.sessionStorage.getItem('edx-paper-share-queue-v1')).toBeNull();
   } finally {
     clickSpy.mockRestore();
   }
@@ -189,15 +236,18 @@ test('share-all panel renders even when the browser would report a blocked popup
     fireEvent.click(screen.getByRole('button', { name: 'Share all 2 on WhatsApp' }));
     expect(openSpy).not.toHaveBeenCalled();
     expect(screen.getByText(/Review 1 of 2/)).toBeInTheDocument();
-    // The old false error is gone (the new fallback hint line is fine — it
-    // never replaces the panel and never claims the browser blocked anything).
+    // The old false error is gone (the small retry link below the panel is
+    // fine — it never replaces the panel and never claims the browser
+    // blocked anything).
     expect(screen.queryByText(/your browser blocked the popup/)).not.toBeInTheDocument();
     expect(screen.queryByText(/blocked the popup/)).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open in WhatsApp' })).toHaveAttribute('href', whatsAppReviewUrl(posted('mth101','MTH101','midterm','MTH101 midterm review')));
+    expect(screen.getByRole('link', { name: 'Next review' })).toHaveAttribute('href', whatsAppReviewUrl(posted('mth202','MTH202','midterm','MTH202 midterm review')));
+    expect(JSON.parse(window.sessionStorage.getItem('edx-paper-share-queue-v1'))).toEqual({ ids: ['mth101', 'mth202'], index: 0 });
     expect(clickSpy).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Next review' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Next review' }));
     expect(screen.getByText(/Review 2 of 2/)).toBeInTheDocument();
-    expect(clickSpy).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(window.sessionStorage.getItem('edx-paper-share-queue-v1'))).toEqual({ ids: ['mth101', 'mth202'], index: 1 });
+    expect(clickSpy).toHaveBeenCalledTimes(1);
   } finally {
     openSpy.mockRestore();
     clickSpy.mockRestore();
@@ -235,9 +285,11 @@ test('stopping a share queue closes the panel without opening more reviews', asy
     expect(await screen.findByText('MTH101 midterm review')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Share all 2 on WhatsApp' }));
     expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(window.sessionStorage.getItem('edx-paper-share-queue-v1')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
     expect(screen.queryByText(/Review 1 of 2/)).not.toBeInTheDocument();
     expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(window.sessionStorage.getItem('edx-paper-share-queue-v1')).toBeNull();
     expect(screen.getByRole('button', { name: 'Share all 2 on WhatsApp' })).toBeInTheDocument();
   } finally {
     clickSpy.mockRestore();

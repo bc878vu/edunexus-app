@@ -43,7 +43,7 @@
 .edx-paper-feed-side{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .edx-paper-share-all{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 14px;border-radius:11px;border:1px solid #16a34a;background:#16a34a;color:#fff;font-size:.82rem;font-weight:760;min-height:41px;cursor:pointer;transition:filter .18s ease,transform .18s ease;white-space:nowrap}
 .edx-paper-share-all:hover{filter:brightness(1.06);transform:translateY(-1px)}
-.edx-paper-share-queue{display:grid;gap:8px;border:1px solid rgba(22,163,74,.35);border-radius:16px;background:rgba(22,163,74,.07);padding:15px 18px}
+.edx-paper-share-queue{position:sticky;top:12px;z-index:30;display:grid;gap:8px;border:1px solid rgba(22,163,74,.35);border-radius:16px;background:var(--ep-surface);padding:15px 18px;box-shadow:0 14px 34px -22px rgba(31,40,90,.55)}
 .edx-paper-share-queue strong{font-size:.9rem}
 .edx-paper-share-queue p{margin:0;font-size:.83rem;color:var(--ep-muted)}
 .edx-paper-share-queue-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}

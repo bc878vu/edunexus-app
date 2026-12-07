@@ -250,6 +250,31 @@ function EarlierSubmissions({ user, onReuse }) {
   </section>;
 }
 
+// Share-all queue persistence (mobile return-to-page): on mobile Chrome the
+// tab is often evicted/reloaded while the user is in the WhatsApp app, which
+// wipes React state and the queue panel with it — the user would come back
+// to review 1 with no way forward. The queue (review ids in order +
+// position) is therefore saved in sessionStorage on every step and restored
+// on mount. sessionStorage is tab-scoped: it survives reloads of this tab
+// but never leaks into another tab. If storage is unavailable the in-memory
+// queue still works for the current session.
+const SHARE_QUEUE_KEY = 'edx-paper-share-queue-v1';
+const readShareQueue = () => {
+  try {
+    const raw = window.sessionStorage.getItem(SHARE_QUEUE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.ids) || !parsed.ids.every(id => typeof id === 'string') || !Number.isFinite(parsed.index)) return null;
+    return { ids: parsed.ids, index: Math.max(0, parsed.index) };
+  } catch (_) { return null; }
+};
+const saveShareQueue = (ids, index) => {
+  try { window.sessionStorage.setItem(SHARE_QUEUE_KEY, JSON.stringify({ ids, index })); } catch (_) { /* in-memory queue still works */ }
+};
+const clearShareQueue = () => {
+  try { window.sessionStorage.removeItem(SHARE_QUEUE_KEY); } catch (_) { /* already gone */ }
+};
+
 export default function ExamPaperCommunity({ user, subject, term, onPublished, highlightReviewId, highlightShortCode }) {
   const [community, setCommunity] = useState([]);
   const [legacy, setLegacy] = useState([]);
@@ -269,6 +294,10 @@ export default function ExamPaperCommunity({ user, subject, term, onPublished, h
   const [shareList, setShareList] = useState(null);
   const [shareIndex, setShareIndex] = useState(0);
   const [shareDone, setShareDone] = useState(false);
+  // A queue saved before the tab was reloaded (user returning from
+  // WhatsApp); resolved to review objects once the feed loads — see the
+  // restore effect below.
+  const [restoredShare, setRestoredShare] = useState(() => readShareQueue());
   useEffect(() => {
     let active = true;
     setCommunity([]); setLegacy([]); setTotalCount(null); setLoading(true); setErrors([]);
@@ -333,6 +362,22 @@ export default function ExamPaperCommunity({ user, subject, term, onPublished, h
   // unchanged. Resolved against the unfiltered feed so a linked review is
   // found even if a browse filter is active.
   const allReviews = useMemo(() => [...community, ...legacy], [community, legacy]);
+  // Restore a share queue after the tab was reloaded while the user was in
+  // WhatsApp (mobile return-to-page). The stored ids ARE the snapshot, so
+  // the queue comes back exactly as it was, at the same position,
+  // regardless of the current filters. Reviews deleted meanwhile are
+  // skipped; an empty resolution clears the stored queue.
+  useEffect(() => {
+    if (!restoredShare || shareList) return;
+    if (loading || !allReviews.length) return;
+    const byId = new Map(allReviews.map(r => [String(r.id), r]));
+    const resolved = restoredShare.ids.map(id => byId.get(String(id))).filter(Boolean);
+    if (!resolved.length) { clearShareQueue(); setRestoredShare(null); return; }
+    setShareList(resolved);
+    setShareIndex(Math.min(restoredShare.index, resolved.length - 1));
+    setShareDone(false);
+    setRestoredShare(null);
+  }, [restoredShare, shareList, loading, allReviews]);
   const resolvedHighlightId = highlightReviewId || (highlightShortCode && !loading
     ? (allReviews.find((r) => shortReviewCode(r.id) === highlightShortCode)?.id || '__shortcode_not_found__')
     : '');
@@ -366,11 +411,13 @@ export default function ExamPaperCommunity({ user, subject, term, onPublished, h
   // phones window.open() returns null even when the WhatsApp tab DID open,
   // and the old null-check wrongly showed a "popup blocked" error instead
   // of the panel, leaving the user stuck on review 1. Opening now goes
-  // through a real anchor click — a user gesture, never blocked as a
-  // popup — and the panel also carries a real "Open in WhatsApp" link for
-  // the current review, so the user can always re-open it by tapping.
-  // There is no return value to check, so a false "blocked" error cannot
-  // appear again.
+  // through real anchor taps — a user gesture, never blocked as a popup.
+  // ONE TAP PER REVIEW: "Share all" opens review 1; the panel's "Next
+  // review" control IS the WhatsApp link for the next review, so one tap
+  // both advances the queue and opens that review. There is no separate
+  // advance step and open step. The queue position is written to
+  // sessionStorage synchronously inside these handlers (not in an effect),
+  // so it survives even if the tab is evicted mid-navigation.
   const openShareLink = (review) => {
     try {
       const a = document.createElement('a');
@@ -381,22 +428,24 @@ export default function ExamPaperCommunity({ user, subject, term, onPublished, h
       a.click();
       a.remove();
     } catch (_) {
-      // No-op: the panel's own "Open in WhatsApp" link is the fallback.
+      // No-op: the panel's own retry link for the current review is the fallback.
     }
   };
   const startShareAll = () => {
     if (!reviews.length || shareList) return;
-    setShareList(reviews); setShareIndex(0); setShareDone(false);
+    setShareList(reviews); setShareIndex(0); setShareDone(false); setRestoredShare(null);
+    saveShareQueue(reviews.map(r => r.id), 0);
     openShareLink(reviews[0]);
   };
   const nextShare = () => {
     if (!shareList) return;
-    if (shareIndex + 1 >= shareList.length) { setShareDone(true); return; }
+    if (shareIndex + 1 >= shareList.length) { setShareDone(true); clearShareQueue(); return; }
     const next = shareIndex + 1;
     setShareIndex(next);
-    openShareLink(shareList[next]);
+    saveShareQueue(shareList.map(r => r.id), next);
   };
-  const stopShareAll = () => { setShareList(null); setShareIndex(0); setShareDone(false); };
+  const finishShareAll = () => { setShareDone(true); clearShareQueue(); };
+  const stopShareAll = () => { setShareList(null); setShareIndex(0); setShareDone(false); setRestoredShare(null); clearShareQueue(); };
   return <div className="edx-paper">
     <section className="edx-paper-hero" aria-labelledby="edx-paper-title">
       <span className="edx-paper-kicker"><MessageCircle size={16}/> Paper reviews</span>
@@ -425,13 +474,14 @@ export default function ExamPaperCommunity({ user, subject, term, onPublished, h
           <div className="edx-paper-share-queue-actions"><button type="button" className="edx-paper-copy" onClick={stopShareAll}>Close</button></div>
         </> : <>
           <strong>Review {shareIndex + 1} of {shareList.length} — {safe(shareList[shareIndex].subject, 12)} · {formatExamDate(shareList[shareIndex].examDate)}</strong>
-          <p>WhatsApp opens one message at a time. Send this review, come back here, then tap Next review for the following one.</p>
+          <p>Har review ke liye Next dabayein — agla review WhatsApp mein khul jaye ga.</p>
           <div className="edx-paper-share-queue-actions">
-            <a href={whatsAppReviewUrl(shareList[shareIndex])} target="_blank" rel="noopener noreferrer" className="edx-paper-copy"><Share2 size={16} /> Open in WhatsApp</a>
-            <button type="button" className="edx-paper-whatsapp" onClick={nextShare}><Share2 size={16} /> {shareIndex + 1 >= shareList.length ? 'Done' : 'Next review'}</button>
+            {shareIndex + 1 >= shareList.length
+              ? <button type="button" className="edx-paper-whatsapp" onClick={finishShareAll}>Done</button>
+              : <a href={whatsAppReviewUrl(shareList[shareIndex + 1])} target="_blank" rel="noopener noreferrer" className="edx-paper-whatsapp" onClick={nextShare}><Share2 size={16} /> Next review</a>}
             <button type="button" className="edx-paper-copy" onClick={stopShareAll}>Stop</button>
           </div>
-          <p>If WhatsApp did not open, tap Open in WhatsApp again.</p>
+          <p><a href={whatsAppReviewUrl(shareList[shareIndex])} target="_blank" rel="noopener noreferrer">WhatsApp na khula ho to is review ko dobara kholein</a></p>
         </>}
       </section>}
       <div className="edx-paper-group"><MessageCircle size={19}/><p>Follow EduNexus for more paper discussions and updates.</p><a href={EDUNEXUS_WHATSAPP_GROUP} target="_blank" rel="noopener noreferrer">Join our WhatsApp group <ExternalLink size={15}/></a></div>
