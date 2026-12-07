@@ -148,6 +148,8 @@
 .edx-exam-dark .edx-share-bar-wa { background: #22c55e; border-color: #22c55e; color: #fff; }
 @media (max-width: 560px) {
   .edx-share-bar { gap: 8px; padding: 10px 12px; }
+  .edx-share-bar-label { font-size: 13px; white-space: nowrap; flex: 0 0 auto; }
+  .edx-share-bar-btn { flex: 1 1 0; min-width: 0; justify-content: center; padding: 8px 10px; font-size: 12px; white-space: nowrap; }
   .edx-share-bar-subject { order: 3; width: 100%; text-align: center; }
 }
 

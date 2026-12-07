@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { addDoc, collection, doc, getDoc, getDocs, limit, onSnapshot, query, serverTimestamp, setDoc, Timestamp, where } from 'firebase/firestore';
+import { addDoc, collection, doc, getDoc, getDocs, serverTimestamp, setDoc, Timestamp } from 'firebase/firestore';
 import { CalendarDays, CheckCircle2, ClipboardCopy, Clock3, ExternalLink, FileText, GraduationCap, MessageCircle, Send, Share2, ShieldAlert, Search, Users, BookOpen } from 'lucide-react';
 import { db, auth } from './firebase-client';
 import { signInAnonymously } from 'firebase/auth';
@@ -35,7 +35,7 @@ const readError = (error, name) => error?.code === 'permission-denied'
   ? name + ' cannot be loaded with the current database permissions. Please contact the site administrator.'
   : name + ' could not load. Check your connection and retry.';
 
-function ReviewSubmission({ user, subject, term, reuseDraft, onPublished }) {
+function ReviewSubmission({ user, subject, term, onPublished }) {
   const [form, setForm] = useState(() => defaultForm(subject, term));
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -46,17 +46,6 @@ function ReviewSubmission({ user, subject, term, reuseDraft, onPublished }) {
   useEffect(() => {
     setForm((prev) => ({ ...prev, term }));
   }, [subject, term]);
-  useEffect(() => {
-    if (!reuseDraft) return;
-    setForm(prev=>({
-      ...prev, subject:courseCode(reuseDraft.subject), term:reuseDraft.term,
-      examDate:reuseDraft.examDate || '', difficulty:reuseDraft.difficulty || 'moderate',
-      topics:reuseDraft.topics || '', summary:reuseDraft.summary || ''
-    }));
-    setAgreed(false);
-    setNotice('Your earlier text is ready. Add the missing details and confirm before publishing it.');
-    setError('');
-  }, [reuseDraft]);
   const update = (field, value) => setForm((prev) => ({ ...prev, [field]: value }));
   const publish = async (event) => {
     event.preventDefault();
@@ -233,36 +222,6 @@ function ReviewCard({ review, user, highlight }) {
 }
 
 
-function EarlierSubmissions({ user, onReuse }) {
-  const [items, setItems] = useState([]);
-  const [status, setStatus] = useState('loading');
-  const [error, setError] = useState('');
-  useEffect(() => {
-    if (!user?.uid) { setItems([]); setStatus('signed-out'); return; }
-    setItems([]); setStatus('loading'); setError('');
-    // Earlier versions saved submissions for moderation rather than publishing
-    // them. They can only be listed by the original Firebase account.
-    return onSnapshot(query(col('examReviewSubmissions'), where('userId', '==', user.uid), limit(100)),
-      snap => { setItems(snap.docs.map(d => ({ id:d.id,...d.data() }))); setStatus('loaded'); },
-      err => { setStatus('error'); setError(err?.code === 'permission-denied'
-        ? 'Previous submissions cannot be loaded until the updated review permissions are published.'
-        : 'Could not check your earlier submissions. Please try again later.'); });
-  }, [user?.uid]);
-  if (status === 'signed-out' || (status === 'loaded' && !items.length)) return null;
-  return <section className="edx-paper-earlier" aria-labelledby="edx-earlier-title">
-    <h2 id="edx-earlier-title">Your earlier submissions</h2>
-    <p>Reviews sent through the older submission form may still be awaiting publication. Only you can see those drafts here.</p>
-    {status === 'loading' && <p role="status">Checking earlier submissions…</p>}
-    {error && <p role="alert">{error}</p>}
-    {items.map(item => <article key={item.id} className="edx-paper-earlier-row">
-      <div><strong>{safe(item.subject,12)} · {String(item.term||'').toLowerCase()==='finalterm' ? 'Finalterm' : 'Midterm'} · {safe(item.examDate,12)}</strong>
-        <span>{item.status === 'approved' ? 'Previously approved' : item.status === 'rejected' ? 'Not published' : 'Awaiting publication'}</span>
-        <p>{String(item.summary || '')}</p></div>
-      <button type="button" className="edx-exam-secondary" onClick={()=>onReuse(item)}>Use this text in a new review</button>
-    </article>)}
-    {items.length >= 100 && <small>Showing the first 100 submissions for this account.</small>}
-  </section>;
-}
 
 // Share-all queue persistence (mobile return-to-page): on mobile Chrome the
 // tab is often evicted/reloaded while the user is in the WhatsApp app, which
@@ -302,7 +261,6 @@ export default function ExamPaperCommunity({ user, subject, term, onPublished, h
   const [browseTerm, setBrowseTerm] = useState('all');
   const [reviewSearch, setReviewSearch] = useState('');
   const [sortBy, setSortBy] = useState('newest');
-  const [reuseDraft, setReuseDraft] = useState(null);
   // Bulk WhatsApp sharing ("Share all"): a snapshot of the currently shown
   // reviews plus the position in it. Null when no queue is running.
   const [shareList, setShareList] = useState(null);
@@ -397,14 +355,6 @@ export default function ExamPaperCommunity({ user, subject, term, onPublished, h
     : '');
   const highlighted = resolvedHighlightId ? reviews.find((r) => String(r.id) === String(resolvedHighlightId)) : null;
   const submitTerm = browseTerm === 'all' ? (term === 'finalterm' ? 'finalterm' : 'midterm') : browseTerm;
-  const reuse = item => {
-    setBrowseSubject(courseCode(item.subject));
-    setAllSubjects(false);
-    setBrowseTerm(String(item.term||'').toLowerCase()==='finalterm'?'finalterm':'midterm');
-    setShowForm(true);
-    setReuseDraft({ ...item, reuseId: item.id + '-' + Date.now() });
-    document.getElementById('edx-paper-share-title')?.scrollIntoView?.({ behavior:'smooth', block:'start' });
-  };
   const onSuccessfullyPublished = (code, examTerm) => {
     setBrowseSubject('');
     setAllSubjects(true);
@@ -488,8 +438,8 @@ export default function ExamPaperCommunity({ user, subject, term, onPublished, h
       <label>Exam type<select value={browseTerm} onChange={e=>setBrowseTerm(e.target.value)}><option value="all">All exam types</option><option value="midterm">Midterm</option><option value="finalterm">Finalterm</option></select></label>
       <label className="edx-paper-all-subjects"><input type="checkbox" checked={allSubjects} onChange={e=>{setAllSubjects(e.target.checked);if(e.target.checked)setBrowseSubject('');}}/> Show reviews for all subjects</label>
     </div>
-    {showForm && <ReviewSubmission user={user} subject={browseSubject} term={submitTerm} reuseDraft={reuseDraft} onPublished={onSuccessfullyPublished} />}
-    <EarlierSubmissions user={user} onReuse={reuse}/>
+    {showForm && <ReviewSubmission user={user} subject={browseSubject} term={submitTerm} onPublished={onSuccessfullyPublished} />}
+    <div className="edx-paper-join"><div className="edx-paper-join-head"><MessageCircle size={19}/><strong>Join us WhatsApp</strong></div><p>Follow EduNexus for more paper discussions and updates.</p><div className="edx-paper-join-actions"><a href={EDUNEXUS_WHATSAPP_CHANNEL} target="_blank" rel="noopener noreferrer">Join Channel <ExternalLink size={15}/></a><a href={EDUNEXUS_WHATSAPP_GROUP_INVITE} target="_blank" rel="noopener noreferrer">Join Group <ExternalLink size={15}/></a></div></div>
     <section className="edx-paper-feed" id="edx-paper-feed" aria-labelledby="edx-paper-feed-title">
       <div className="edx-paper-feed-head"><div><span className="edx-paper-kicker"><MessageCircle size={16} /> Shared by students</span><h2 id="edx-paper-feed-title">{allSubjects ? 'Latest paper experiences' : 'Paper experiences for '+browseSubject}</h2><p>Browse shared completed-exam experiences or search for a specific subject.</p></div><div className="edx-paper-feed-side"><span className="edx-paper-feed-count">{loading ? '…' : (allSubjects && browseTerm==='all' && !reviewSearch.trim() && totalCount!=null ? totalCount : reviews.length)} {(loading ? 'reviews' : (allSubjects && browseTerm==='all' && !reviewSearch.trim() && totalCount!=null ? totalCount : reviews.length)===1?'review':'reviews')}</span>{!loading && !shareList && reviews.length > 0 && <button type="button" className="edx-paper-share-all" onClick={startShareAll}><Share2 size={16} /> Share all {reviews.length} on WhatsApp</button>}</div></div>
       {!showForm && <button type="button" className="edx-paper-write-cta" onClick={()=>setShowForm(true)}><Send size={17}/> Write a review</button>}
@@ -516,10 +466,9 @@ export default function ExamPaperCommunity({ user, subject, term, onPublished, h
       </section>}
       {loading && <PaperReviewsSkeleton/>}
       {errors.map(error => <div key={error.key} className="edx-paper-alert" role="alert">{error.message} <button type="button" onClick={()=>setReloadKey(n=>n+1)}>Retry</button></div>)}
-      {!loading && !reviews.length && !errors.length && <div className="edx-paper-empty"><MessageCircle size={28}/><h3>{allSubjects?'No published paper reviews yet':'No reviews match these filters'}</h3><p>{allSubjects?'If you shared a review earlier, check Your earlier submissions above.':'Try All subjects, All exam types, or another keyword.'}</p><NotFoundHelp /></div>}
+      {!loading && !reviews.length && !errors.length && <div className="edx-paper-empty"><MessageCircle size={28}/><h3>{allSubjects?'No published paper reviews yet':'No reviews match these filters'}</h3><p>{allSubjects?'If you shared a review earlier, it appears here once it is published.':'Try All subjects, All exam types, or another keyword.'}</p><NotFoundHelp /></div>}
       {resolvedHighlightId && !loading && !highlighted && <div className="edx-paper-alert" role="alert">This shared review could not be found — it may have been removed. Showing all reviews below. <NotFoundHelp compact /></div>}
       <div className="edx-paper-review-list">{reviews.map(review=><ReviewCard key={review.collectionName+':'+review.id} review={review} user={user} highlight={resolvedHighlightId ? String(review.id) === String(resolvedHighlightId) : false}/>)}</div>
-      <div className="edx-paper-join"><div className="edx-paper-join-head"><MessageCircle size={19}/><strong>Join us WhatsApp</strong></div><p>Follow EduNexus for more paper discussions and updates.</p><div className="edx-paper-join-actions"><a href={EDUNEXUS_WHATSAPP_CHANNEL} target="_blank" rel="noopener noreferrer">Join Channel <ExternalLink size={15}/></a><a href={EDUNEXUS_WHATSAPP_GROUP_INVITE} target="_blank" rel="noopener noreferrer">Join Group <ExternalLink size={15}/></a></div></div>
       <section className="edx-paper-seo" aria-label="About VU paper reviews"><h2>Real VU Paper Reviews Shared by Students</h2><div className="edx-paper-seo-text"><p>EduNexus Paper Reviews is where Virtual University students share real midterm and final term experiences — which topics appeared, how difficult the paper was, and what to revise. Browse by subject code, exam type or semester, then copy or share any review on WhatsApp — or write your own in under two minutes to help fellow VU students prepare.</p></div></section>
       <p className="edx-paper-disclaimer">Only share material you are allowed to discuss. Reviews containing spam or private exam material may be removed.</p>
     </section>

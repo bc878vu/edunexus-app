@@ -437,16 +437,19 @@ test('loading shows placeholder review cards while reviews load', async () => {
   expect(document.querySelectorAll('.edx-paper-skeleton-card')).toHaveLength(0);
 });
 
-test('the Join us WhatsApp block sits below the review list, with channel and group links', async () => {
+test('the Join us WhatsApp block sits between the filters and the review list, with channel and group links', async () => {
   render(<ExamPaperCommunity user={null} subject="MGT611" term="midterm"/>);
   expect(await screen.findByText('Previously shared MGT611 final exam review')).toBeInTheDocument();
+  const browser = document.querySelector('.edx-paper-browser');
   const list = document.querySelector('.edx-paper-review-list');
   const group = document.querySelector('.edx-paper-join');
+  expect(browser).not.toBeNull();
   expect(list).not.toBeNull();
   expect(group).not.toBeNull();
-  // The banner must come after the list in document order, so the feed
-  // starts immediately and the join-group strip no longer pushes it down.
-  expect(list.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  // The join block lives where the earlier-submissions box was: after the
+  // filters, before the feed list — never below the list.
+  expect(browser.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(group.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(screen.getByText('Join us WhatsApp')).toBeInTheDocument();
   const channel = screen.getByRole('link', { name: /Join Channel/ });
   const groupLink = screen.getByRole('link', { name: /Join Group/ });
@@ -487,22 +490,25 @@ test('stripReviewLeadIns strips only leading Paper Content / Topics lines', () =
   expect(stripReviewLeadIns('Paper Content:')).toBe('Paper Content:');
 });
 
-test('a previous private submission is visible only to its signed-in author, and never public by default', async () => {
-  const view = render(<ExamPaperCommunity user={{uid:'reader123'}} subject="MGT611" term="midterm"/>);
-  expect(await screen.findByText('An older privately submitted paper review')).toBeInTheDocument();
-  expect(screen.getByText('Awaiting publication')).toBeInTheDocument();
-  const results = document.getElementById('edx-paper-feed');
-  expect(within(results).queryByText('An older privately submitted paper review')).not.toBeInTheDocument();
-  view.rerender(<ExamPaperCommunity user={null} subject="MGT611" term="midterm"/>);
-  await waitFor(()=>expect(screen.queryByText('An older privately submitted paper review')).not.toBeInTheDocument());
+test('no earlier-submissions box renders, even for a signed-in user with pending drafts', async () => {
+  render(<ExamPaperCommunity user={{uid:'reader123'}} subject="MGT611" term="midterm"/>);
+  expect(await screen.findByText('Previously shared MGT611 final exam review')).toBeInTheDocument();
+  expect(screen.queryByText('Your earlier submissions')).not.toBeInTheDocument();
+  expect(screen.queryByText('An older privately submitted paper review')).not.toBeInTheDocument();
+  expect(screen.queryByText('Awaiting publication')).not.toBeInTheDocument();
+  expect(screen.queryByText('Use this text in a new review')).not.toBeInTheDocument();
 });
 
-test('a previous private submission can prefill a new review without publishing or auto-consenting', async () => {
-  render(<ExamPaperCommunity user={{uid:'reader123'}} subject="MGT611" term="midterm"/>);
-  await screen.findByText('An older privately submitted paper review');
-  fireEvent.click(screen.getByRole('button',{name:'Use this text in a new review'}));
-  expect(screen.getByLabelText(/Your paper experience and study tips/i).value).toBe('An older privately submitted paper review');
-  expect(screen.getByLabelText(/I have completed this exam/i)).not.toBeChecked();
+test('the top share bar and the card actions stay in one row on a phone-width screen', () => {
+  // jsdom has no layout engine, so the row behaviour is asserted from the
+  // stylesheets that ship: no rule may force the buttons full-width/stacked.
+  const communityCss = readFileSync(path.join(process.cwd(),'src/exam-paper-community.css'),'utf8');
+  expect(communityCss).not.toContain('.edx-paper-card-actions>*{min-width:100%}');
+  expect(communityCss).toContain('.edx-exam .edx-paper-card-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))');
+  const hubCss = readFileSync(path.join(process.cwd(),'src/exam-prep-hub.css'),'utf8');
+  const mobile = hubCss.slice(hubCss.indexOf('@media (max-width: 560px)'));
+  expect(mobile).toContain('.edx-share-bar-btn { flex: 1 1 0;');
+  expect(mobile).toContain('white-space: nowrap;');
 });
 
 test('Firestore allows student submissions without attachments and private lookup for prior drafts',()=>{
