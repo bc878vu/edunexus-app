@@ -479,12 +479,33 @@ test('the shared loading skeleton renders three placeholder cards', () => {
   expect(screen.getByRole('status')).toBeInTheDocument();
   expect(screen.getByText('Loading student reviews…')).toBeInTheDocument();
   expect(document.querySelectorAll('.edx-paper-skeleton-card')).toHaveLength(3);
+  // The cards must be present in the accessibility tree too (no
+  // aria-hidden): a page-content read that only sees the loading text
+  // means the placeholders are invisible to the reader.
+  expect(document.querySelectorAll('.edx-paper-skeleton-card[aria-hidden]')).toHaveLength(0);
+});
+
+test('the loading skeleton is styled from the first paint, with visible placeholder bars', () => {
+  // jsdom has no layout engine, so this is asserted from the stylesheets
+  // that ship. The skeleton lives in the global stylesheet (loaded with
+  // the first paint) as well as the lazy chunks — on a hard refresh the
+  // lazy CSS can still be loading when the skeleton first renders, and
+  // the old near-invisible #f5f7ff bars on white read as plain text only.
+  const globalCss = readFileSync(path.join(process.cwd(),'src/index.css'),'utf8');
+  expect(globalCss).toContain('.edx-paper-skeleton-card');
+  expect(globalCss).toContain('background:#dfe6f3');
+  const communityCss = readFileSync(path.join(process.cwd(),'src/exam-paper-community.css'),'utf8');
+  expect(communityCss).toContain('.edx-paper-skeleton-line{display:block;height:12px;border-radius:6px;background:#dfe6f3}');
+  expect(communityCss).not.toContain('.edx-paper-skeleton-line{display:block;height:12px;border-radius:6px;background:var(--ep-soft)}');
+  const hubCss = readFileSync(path.join(process.cwd(),'src/exam-prep-hub.css'),'utf8');
+  expect(hubCss).toContain('.edx-paper-skeleton-line{display:block;height:12px;border-radius:6px;background:#dfe6f3}');
 });
 
 test('old lead-in lines are stripped from the displayed card text only', async () => {
   listCommunityReviews.mockResolvedValue([
     posted('lead', 'ENG201', 'midterm', 'Paper Content:\nTopics:CS401\nThe paper was easy and conceptual.'),
     posted('mid', 'CS408', 'midterm', 'Short questions were easy.\nTopics:CS501 was covered in lectures.'),
+    {...posted('edu', 'EDU405', 'midterm', '📖 *Course Code* EDU405\n*Paper Content:*\nThe paper was easy.'), topics: 'EDU405 revision notes'},
   ]);
   listLegacyReviews.mockResolvedValue([]);
   render(<ExamPaperCommunity user={null} subject="ENG201" term="midterm"/>);
@@ -497,6 +518,16 @@ test('old lead-in lines are stripped from the displayed card text only', async (
   // The share/copy text still carries the full stored text, lead-ins included.
   const share = screen.getAllByRole('link', { name: /Share on WhatsApp/ })[0];
   expect(share).toHaveAttribute('href', expect.stringContaining('Paper%20Content'));
+  // The Topics:CODE line used to render from the review's topics field as
+  // its own line on every card (main feed and "Previous paper" cards share
+  // this component) — it is gone from the display, as are the forwarded
+  // header lines. The topics field itself still feeds search: a word that
+  // only appears in topics still finds the review.
+  expect(cardText).not.toContain('Topics:EDU405');
+  expect(cardText).not.toContain('Course Code');
+  expect(cardText).toContain('The paper was easy.');
+  fireEvent.change(screen.getByLabelText('Search paper reviews'), { target: { value: 'revision' } });
+  expect(screen.getByText('The paper was easy.')).toBeInTheDocument();
 });
 
 test('stripReviewLeadIns strips only leading Paper Content / Topics lines', () => {
@@ -505,6 +536,16 @@ test('stripReviewLeadIns strips only leading Paper Content / Topics lines', () =
   expect(stripReviewLeadIns('Topics: CS501\nReal text')).toBe('Real text');
   expect(stripReviewLeadIns('First line.\nTopics:CS401 stays here')).toBe('First line.\nTopics:CS401 stays here');
   expect(stripReviewLeadIns('Paper Content:')).toBe('Paper Content:');
+  // Forwarded header forms seen on live cards: an emoji course-code line
+  // followed by an asterisked Paper Content line, and asterisked Topics.
+  expect(stripReviewLeadIns('📖 *Course Code* EDU405\n*Paper Content:*\nReal text')).toBe('Real text');
+  expect(stripReviewLeadIns('Course Code: CS101\nReal text')).toBe('Real text');
+  expect(stripReviewLeadIns('*Paper Content:*\nReal text')).toBe('Real text');
+  expect(stripReviewLeadIns('*Topics:CS401*\nReal text')).toBe('Real text');
+  // ...but genuine first lines that merely mention topics or a course code
+  // are content, not lead-ins, and must survive.
+  expect(stripReviewLeadIns('Topics: arrays and trees\nReal text')).toBe('Topics: arrays and trees\nReal text');
+  expect(stripReviewLeadIns('Course code matters a lot\nReal text')).toBe('Course code matters a lot\nReal text');
 });
 
 test('no earlier-submissions box renders, even for a signed-in user with pending drafts', async () => {

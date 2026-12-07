@@ -150,7 +150,16 @@ function ReviewSubmission({ user, subject, term, onPublished }) {
 // Old legacy reviews were stored with lead-in lines ("Paper Content:",
  // "Topics:CS401") at the top of the summary. Strip those leading lines
  // for DISPLAY only — the stored text and the share/copy text are untouched.
- const REVIEW_LEAD_IN = [/^\s*paper content:?\s*$/i, /^\s*topics:\s*\S.*$/i];
+ const REVIEW_LEAD_IN = [
+  // "Paper Content:" with optional markdown asterisks ("*Paper Content:*").
+  /^\s*\**\s*paper content\s*:?\s*\**\s*$/i,
+  // "Topics:CS401" (optional asterisks/spaces). A course-code token is
+  // required so a genuine first line like "Topics: arrays and trees"
+  // is kept as content, not stripped as a lead-in.
+  /^\s*\**\s*topics\s*:\s*\**\s*[A-Za-z]{2,}\d{3,}\b.*$/i,
+  // A forwarded header line: "📖 *Course Code* EDU405" / "Course Code: CS101".
+  /^\s*(?:📖\s*)?\**\s*course code\s*\**\s*:?\s*\**\s*[A-Za-z]{2,}\d{3,}\b\s*\**\s*$/i,
+];
  export function stripReviewLeadIns(value) {
    const lines = String(value || '').split('\n');
    let start = 0;
@@ -214,7 +223,7 @@ function ReviewCard({ review, user, highlight }) {
   return <article ref={cardRef} id={'edx-review-' + review.id} className="edx-paper-card" style={highlight ? { outline: '3px solid #6366f1', outlineOffset: '2px' } : undefined}>
     <div className="edx-paper-card-head"><div className="edx-paper-course"><GraduationCap size={18} /><strong>{safe(review.subject, 12)}</strong><span>{review.term === 'midterm' ? 'Midterm' : 'Finalterm'}{review.semester ? ' · ' + safe(review.semester, 20) : ''}</span></div><span className="edx-paper-chip">{legacy ? 'Previous paper' : 'Shared experience'}</span>{highlight && <span className="edx-paper-chip">🔗 Linked review</span>}</div>
     <div className="edx-paper-card-meta"><span><CalendarDays size={15} /> {formatExamDate(review.examDate)}</span>{review.examTime && <span><Clock3 size={15} /> {formatExamTime(review.examTime)}</span>}<span><Users size={15} /> {safe(review.sharedBy, 60) || 'Student'}</span><span className="edx-paper-difficulty">{safe(review.difficulty, 20) || 'Unrated'}</span></div>
-    <div className="edx-paper-content">{review.topics && <p className="edx-paper-topics">Topics: {safe(review.topics, 400)}</p>}<p>{renderReviewContent(displaySummary)}</p>{paperUrl && <a className="edx-paper-file-link" href={paperUrl} target="_blank" rel="noopener noreferrer"><FileText size={16}/> View shared paper ({safe(review.paperName,95) || 'PDF or image'}) <ExternalLink size={14}/></a>}</div>
+    <div className="edx-paper-content"><p>{renderReviewContent(displaySummary)}</p>{paperUrl && <a className="edx-paper-file-link" href={paperUrl} target="_blank" rel="noopener noreferrer"><FileText size={16}/> View shared paper ({safe(review.paperName,95) || 'PDF or image'}) <ExternalLink size={14}/></a>}</div>
     <div className="edx-paper-card-bottom"><div className="edx-paper-card-actions"><button type="button" onClick={copy} className="edx-paper-copy"><ClipboardCopy size={16} /> Copy</button><a href={shareLink} target="_blank" rel="noopener noreferrer" className="edx-paper-whatsapp"><Share2 size={16} /> Share on WhatsApp</a></div></div>
     <div className="edx-paper-card-secondary"><button type="button" onClick={report} disabled={working}><ShieldAlert size={14} /> Report</button></div>
     {notice && <p className="edx-paper-notice" role="status">{notice}</p>}
