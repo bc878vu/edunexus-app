@@ -1,5 +1,9 @@
 export const EXAM_REVIEW_URL = 'https://edunexus-app.vercel.app/paper-reviews';
 export const EDUNEXUS_WHATSAPP_GROUP = 'https://wa.me/923098851445?text=Hello%21%20I%20came%20from%20the%20EduNexus%20website.%20I%20need%20information%20about%20VU%20study%20material.';
+// WhatsApp channel attached to every shared review message (Boss order
+// 2026-12-07): appended by whatsAppReviewUrl only — examReviewText and the
+// stored review texts stay verbatim.
+export const EDUNEXUS_WHATSAPP_CHANNEL = 'https://whatsapp.com/channel/0029VbCDeqjG3R3aB64KIz45';
 
 // Short review codes: a deterministic 7-char base36 (FNV-1a hash) of the
 // review id, e.g. https://edunexus-app.vercel.app/r/xxxxxxx — far shorter
@@ -67,4 +71,5 @@ export const examReviewText = (review) => {
 };
 
 export const whatsAppReviewUrl = (review) =>
-  'https://api.whatsapp.com/send?text=' + encodeURIComponent(examReviewText(review));
+  'https://api.whatsapp.com/send?text=' + encodeURIComponent(
+    examReviewText(review) + '\n\nJoin our WhatsApp Channel: ' + EDUNEXUS_WHATSAPP_CHANNEL);
