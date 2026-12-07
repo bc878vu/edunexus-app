@@ -515,9 +515,13 @@ test('old lead-in lines are stripped from the displayed card text only', async (
   expect(cardText).not.toContain('Topics:CS401');
   // A Topics line in the middle of the text is real content, not a lead-in.
   expect(cardText).toContain('Topics:CS501 was covered in lectures.');
-  // The share/copy text still carries the full stored text, lead-ins included.
+  // The share/copy text carries the FORMATTED review: lead-ins stripped,
+  // lists split — the same text the card shows. The "*Paper Content:*"
+  // header the share template prints is still there; the stored
+  // "Topics:CS401" lead-in line is not.
   const share = screen.getAllByRole('link', { name: /Share on WhatsApp/ })[0];
   expect(share).toHaveAttribute('href', expect.stringContaining('Paper%20Content'));
+  expect(share.getAttribute('href')).not.toContain('Topics%3ACS401');
   // The Topics:CODE line used to render from the review's topics field as
   // its own line on every card (main feed and "Previous paper" cards share
   // this component) — it is gone from the display, as are the forwarded
@@ -582,4 +586,47 @@ test('Firestore allows student submissions without attachments and private looku
   expect(create).toContain("!request.resource.data.keys().hasAny(['paperName', 'paperPath', 'paperUrl'])");
   const prior = rules.slice(rules.indexOf('match /artifacts/edunexus-live/public/data/examReviewSubmissions'),start);
   expect(prior).toContain("resource.data.userId == request.auth.uid");
+});
+
+test('a run-on numbered review (R33) renders as a clean list, one question per line', async () => {
+  // R33 (ISL202, Sandal, 07-12-2026): 28 MCQs in one raw line. Before the
+  // format fix the card showed the whole blob; now it is a real list.
+  const r33 = "1.How many attributes of strong believers are mentioned in the Surah Al-Mumineen.(6) 2 Assalam-o-Alaikum ka tarjuma. (May Allah Bless you) 3.Proportion of Ushr on rain fed land. (10% or 1/10) 4.Author of Mustadarik \"Ala Al-Sahihain\". (Imam Hakim) 5.Root word of Zakat.(Zaka) 6.Juzu ka similar word kia hai?(jamay ye confirm nhi) 7.Meaning Of Sunaah.(See at Right path or way) 8.Relation of Hazrat Hafsa RA with Hazrat Umar Farooq RA.(Daughter) 9.according to verse, a person who hurts the beings of allah will be? 10.First primary source of Exegesis(tafseer). (Answer= Holy Quran) 11.Meaning of sectarianism?( to consider oneself right and others wrong) 12.The Punishment in Islam for the married person who commits adultery? (Death stoned ya punishment tha.) 13.According to hadith, the method of earning must be? (decent nhi tha options mai tou uske similar words search karke jayega) 14.According to hadith, who has taken the responsibility to protect the Holy Quran? (Allah Almighty) 15.Jews and Christians are called? (People of the Book) 16.Second primary source of Exegesis(tafseer). (Answer= The Sunnah) 17.which of the following hadith book does not have explanation,exegesis? (jama al tirmidhi, sunan abi dawood, musnad?) ye bhi aik aesa aya tha 18.The people who will be covered by a cloth of fire is? (Disbelievers) 19.According to hadith, he should love (Prophet Muhammad S.A.W.) iss ka bhi tha aik. 20.The false accusation of adultery in islam is called? (Had-e-Qadhf) 21.Prophet (P.B.U.H.) performed the Asr prayer Prior visiting the tribe of? (Banu Quraizah) 22. According to hadith saying tha uss hadith mai ke andar jiska answer tha (Wait for Prophet P.B.U.H to come outside) 23. aur bhi the jaise believe in oneness of Allah, 24.koi musalmaan kisi bhi musalam ko apni zabaan ya hath se zulm nahi ya karega hurt nhi karega (isska tarjuma tha aur word dekar pochaa gaya tha ye hand yani hath wala word tha). 25.root word of islam 26.istihad ki meaning but alag wordings diye huye the sabke tou yaad rakhe ke similar words zarur dekh kar jaye. 27.aik tha ke ayat thi uska tarjuma batana tha aur tarjuma tha ke allah aur uske rasool par yaqeen hona aur jihad karna 28.aik sawaal teacher aur student se related tha mujhe wo names bilkul yaad nhi. zaida tar ayats aur hadiths thi evenly tha paper. maine sab cheezon se tyari ki thi but mostly har file mai question repeated the tou unka kuch faida nhi hua.";
+  listCommunityReviews.mockResolvedValue([posted('r33', 'ISL202', 'midterm', r33)]);
+  listLegacyReviews.mockResolvedValue([]);
+  render(<ExamPaperCommunity user={null} subject="ISL202" term="midterm"/>);
+  expect(await screen.findByText('How many attributes of strong believers are mentioned in the Surah Al-Mumineen.(6)')).toBeInTheDocument();
+  const items = document.querySelectorAll('.edx-paper-list li');
+  expect(items).toHaveLength(28);
+  expect(items[0].textContent).toBe('How many attributes of strong believers are mentioned in the Surah Al-Mumineen.(6)');
+  expect(items[1].textContent).toBe('Assalam-o-Alaikum ka tarjuma. (May Allah Bless you)');
+  expect(items[27].textContent).toContain('aik sawaal teacher aur student se related tha');
+  // No single element holds two questions any more — the raw blob is gone.
+  expect(document.querySelector('.edx-paper-content').textContent).not.toContain('(6) 2 Assalam');
+  expect(document.querySelector('.edx-paper-content').textContent).not.toContain('1.How many attributes');
+});
+
+test('per-review Share carries the formatted R33 list, not the raw blob', async () => {
+  const r33 = "1.How many attributes of strong believers are mentioned in the Surah Al-Mumineen.(6) 2 Assalam-o-Alaikum ka tarjuma. (May Allah Bless you) 3.Proportion of Ushr on rain fed land. (10% or 1/10) 4.Author of Mustadarik \"Ala Al-Sahihain\". (Imam Hakim) 5.Root word of Zakat.(Zaka) 6.Juzu ka similar word kia hai?(jamay ye confirm nhi) 7.Meaning Of Sunaah.(See at Right path or way) 8.Relation of Hazrat Hafsa RA with Hazrat Umar Farooq RA.(Daughter) 9.according to verse, a person who hurts the beings of allah will be? 10.First primary source of Exegesis(tafseer). (Answer= Holy Quran) 11.Meaning of sectarianism?( to consider oneself right and others wrong) 12.The Punishment in Islam for the married person who commits adultery? (Death stoned ya punishment tha.) 13.According to hadith, the method of earning must be? (decent nhi tha options mai tou uske similar words search karke jayega) 14.According to hadith, who has taken the responsibility to protect the Holy Quran? (Allah Almighty) 15.Jews and Christians are called? (People of the Book) 16.Second primary source of Exegesis(tafseer). (Answer= The Sunnah) 17.which of the following hadith book does not have explanation,exegesis? (jama al tirmidhi, sunan abi dawood, musnad?) ye bhi aik aesa aya tha 18.The people who will be covered by a cloth of fire is? (Disbelievers) 19.According to hadith, he should love (Prophet Muhammad S.A.W.) iss ka bhi tha aik. 20.The false accusation of adultery in islam is called? (Had-e-Qadhf) 21.Prophet (P.B.U.H.) performed the Asr prayer Prior visiting the tribe of? (Banu Quraizah) 22. According to hadith saying tha uss hadith mai ke andar jiska answer tha (Wait for Prophet P.B.U.H to come outside) 23. aur bhi the jaise believe in oneness of Allah, 24.koi musalmaan kisi bhi musalam ko apni zabaan ya hath se zulm nahi ya karega hurt nhi karega (isska tarjuma tha aur word dekar pochaa gaya tha ye hand yani hath wala word tha). 25.root word of islam 26.istihad ki meaning but alag wordings diye huye the sabke tou yaad rakhe ke similar words zarur dekh kar jaye. 27.aik tha ke ayat thi uska tarjuma batana tha aur tarjuma tha ke allah aur uske rasool par yaqeen hona aur jihad karna 28.aik sawaal teacher aur student se related tha mujhe wo names bilkul yaad nhi. zaida tar ayats aur hadiths thi evenly tha paper. maine sab cheezon se tyari ki thi but mostly har file mai question repeated the tou unka kuch faida nhi hua.";
+  listCommunityReviews.mockResolvedValue([posted('r33', 'ISL202', 'midterm', r33)]);
+  listLegacyReviews.mockResolvedValue([]);
+  render(<ExamPaperCommunity user={null} subject="ISL202" term="midterm"/>);
+  expect(await screen.findByText('How many attributes of strong believers are mentioned in the Surah Al-Mumineen.(6)')).toBeInTheDocument();
+  const share = screen.getAllByRole('link', { name: /Share on WhatsApp/ })[0];
+  const text = new URL(share.getAttribute('href')).searchParams.get('text');
+  expect(text).toContain('1. How many attributes of strong believers are mentioned in the Surah Al-Mumineen.(6)\n2. Assalam-o-Alaikum ka tarjuma. (May Allah Bless you)');
+  expect(text).not.toContain('(6) 2 Assalam');
+  expect(text).toContain('Join our WhatsApp Channel: https://whatsapp.com/channel/0029VbCDeqjG3R3aB64KIz45');
+  expect(text).toContain('Join our WhatsApp Group: https://chat.whatsapp.com/FqHhC0eSiD44IC0tLUMGPM?s=cl&p=a&iam=2');
+});
+
+test('labelled sections render with a section title and a list', async () => {
+  const raw = 'Short Questions: Q1: Which model is most expensive? Q2: How many types of backup are there? Long Questions: Q1: Fill the comparison table.';
+  listCommunityReviews.mockResolvedValue([posted('sec', 'CS205', 'midterm', raw)]);
+  listLegacyReviews.mockResolvedValue([]);
+  render(<ExamPaperCommunity user={null} subject="CS205" term="midterm"/>);
+  expect(await screen.findByText('Which model is most expensive?')).toBeInTheDocument();
+  expect(screen.getByText('Short Questions')).toBeInTheDocument();
+  expect(screen.getByText('Long Questions')).toBeInTheDocument();
+  expect(document.querySelectorAll('.edx-paper-list li')).toHaveLength(3);
 });

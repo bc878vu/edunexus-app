@@ -1,8 +1,12 @@
+import { formatReviewText, stripReviewLeadIns } from './reviewTextFormat';
+
 export const EXAM_REVIEW_URL = 'https://edunexus-app.vercel.app/paper-reviews';
 export const EDUNEXUS_WHATSAPP_GROUP = 'https://wa.me/923098851445?text=Hello%21%20I%20came%20from%20the%20EduNexus%20website.%20I%20need%20information%20about%20VU%20study%20material.';
 // WhatsApp channel + group attached to every shared review message (Boss
-// orders 2026-12-07): appended by whatsAppReviewUrl only — examReviewText
-// and the stored review texts stay verbatim.
+// orders 2026-12-07): appended by whatsAppReviewUrl only — the stored
+// review texts stay verbatim. examReviewText formats the body for display
+// and sharing (one numbered item per line, labelled sections) without
+// changing any stored text — see reviewTextFormat.js.
 export const EDUNEXUS_WHATSAPP_CHANNEL = 'https://whatsapp.com/channel/0029VbCDeqjG3R3aB64KIz45';
 export const EDUNEXUS_WHATSAPP_GROUP_INVITE = 'https://chat.whatsapp.com/FqHhC0eSiD44IC0tLUMGPM?s=cl&p=a&iam=2';
 
@@ -48,7 +52,11 @@ export const examReviewText = (review) => {
   const semester = String(review.semester || '').trim();
   const name = String(review.sharedBy || '').trim() || 'Student';
   const time = formatExamTime(review.examTime);
-  const body = String(review.summary || '').trim() || 'No experience provided.';
+  // The share/copy text carries the SAME formatted review as the card:
+  // run-on numbered items become one question per line, MCQ/subjective
+  // sections are labelled. Stored text is never changed — this is
+  // display-time formatting only (Boss order 2026-12-07: "raw data na bny").
+  const body = formatReviewText(stripReviewLeadIns(String(review.summary || '').trim())) || 'No experience provided.';
   const topics = String(review.topics || '').trim();
   return [
     '📖 *Course Code:* ' + course,

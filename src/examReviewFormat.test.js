@@ -37,10 +37,31 @@ test('date and time convert for display with noon, midnight and leading zeros', 
   expect(formatExamTime('12:70')).toBe('');
 });
 
-test('WhatsApp URL safely encodes the same exact copy text', () => {
+test('WhatsApp URL safely encodes the copy text plus the channel and group links', () => {
   const url = whatsAppReviewUrl({...example, summary:'Topics & handouts #1'});
   expect(url.startsWith('https://api.whatsapp.com/send?text=')).toBe(true);
-  expect(decodeURIComponent(url.split('?text=')[1])).toBe(examReviewText({...example, summary:'Topics & handouts #1'}));
+  const text = decodeURIComponent(url.split('?text=')[1]);
+  // The message starts with the exact copy text and ends with the
+  // channel + group links (Boss order 2026-12-07).
+  expect(text.startsWith(examReviewText({...example, summary:'Topics & handouts #1'}))).toBe(true);
+  expect(text.endsWith('\n\nJoin our WhatsApp Channel: https://whatsapp.com/channel/0029VbCDeqjG3R3aB64KIz45\nJoin our WhatsApp Group: https://chat.whatsapp.com/FqHhC0eSiD44IC0tLUMGPM?s=cl&p=a&iam=2')).toBe(true);
+});
+
+test('a run-on numbered review is shared as a clean list, not raw data', () => {
+  const raw = '1.How many attributes are mentioned?(6) 2 Assalam-o-Alaikum ka tarjuma. (May Allah Bless you) 3.Proportion of Ushr on rain fed land. (10% or 1/10)';
+  const text = examReviewText({...example, summary: raw});
+  expect(text).toContain('1. How many attributes are mentioned?(6)\n2. Assalam-o-Alaikum ka tarjuma. (May Allah Bless you)\n3. Proportion of Ushr on rain fed land. (10% or 1/10)');
+  expect(text).not.toContain('1.How many attributes are mentioned?(6) 2 Assalam');
+  const shared = decodeURIComponent(whatsAppReviewUrl({...example, summary: raw}).split('?text=')[1]);
+  expect(shared).toContain('1. How many attributes are mentioned?(6)\n2. Assalam-o-Alaikum ka tarjuma. (May Allah Bless you)');
+  expect(shared.endsWith('Join our WhatsApp Group: https://chat.whatsapp.com/FqHhC0eSiD44IC0tLUMGPM?s=cl&p=a&iam=2')).toBe(true);
+});
+
+test('MCQ and subjective sections are labelled in the shared text', () => {
+  const raw = 'Short Questions: Q1: Which model is most expensive? Q2: How many types of backup are there? Long Questions: Q1: Fill the comparison table.';
+  const text = examReviewText({...example, summary: raw});
+  expect(text).toContain('Short Questions:\nQ1: Which model is most expensive?\nQ2: How many types of backup are there?');
+  expect(text).toContain('Long Questions:\nQ1: Fill the comparison table.');
 });
 
 test('only EduNexus Firebase paper links appear in review copies', () => {
