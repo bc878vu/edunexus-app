@@ -677,3 +677,75 @@ test('R198 renders 14 MCQ bullets, numbered short/long lists and a Tip paragraph
   expect(listItems[5].textContent).toBe('Enzymes and their role in food.');
   expect(document.querySelector('.edx-paper-content').textContent).not.toContain('role in food. Tip:');
 });
+
+test('R216 renders Long headings, worked lines, dash bullets and the second-review appendix', async () => {
+  // R216 (MTH401, Anonymous, 11:00 AM, 07-12-2026): a solved paper with
+  // real line breaks. Before the round-3 fix the card was one raw blob.
+  const r216 = `SOLVED - Midterm Current Paper, Fall 2026. Solved and verified with a computer algebra system. The second long question is incomplete in the shared post (its second equation was cut off), so it is answered with the method and the consistency test that the question asks for.
+Long 1 - Eigenvalues of A = [1 0 -1; -1 2 -1; 0 1 2]
+Eigenvalues lambda are the roots of the characteristic equation det(A - lambda I) = 0.
+| 1-lambda 0 -1 |
+| -1 2-lambda -1 | = 0
+| 0 1 2-lambda |
+Expanding along the first row:
+(1 - lambda)[(2 - lambda)(2 - lambda) - (-1)(1)] - det[[-1, 2-lambda],[0, 1]]
+= (1 - lambda)[(2 - lambda)^2 + 1] + 1
+= (1 - lambda)(lambda^2 - 4 lambda + 5) + 1
+= -lambda^3 + 5 lambda^2 - 9 lambda + 6 = 0
+lambda^3 - 5 lambda^2 + 9 lambda - 6 = 0
+lambda = 2 is a root (8 - 20 + 18 - 6 = 0), so factor out (lambda - 2):
+(lambda - 2)(lambda^2 - 3 lambda + 3) = 0
+So lambda = 2, or lambda^2 - 3 lambda + 3 = 0. By the quadratic formula:
+lambda = [3 +/- sqrt(9 - 12)] / 2 = [3 +/- sqrt(-3)] / 2 = 3/2 +/- i sqrt(3)/2
+Answer: the eigenvalues are lambda1 = 2, lambda2 = 3/2 + i sqrt(3)/2, lambda3 = 3/2 - i sqrt(3)/2. One eigenvalue is real (2) and the other two form a complex conjugate pair.
+Long 2 - Does the system have a solution? (question incomplete in the post)
+The shared post gives only the first equation, X1 + X2 = 6, and the start of the second, 2X1 + 3X2 + ..., so the full system cannot be solved numerically from the post. The method the question tests is the consistency test for a system of linear equations:
+- Write the augmented matrix [A | b] of the system and reduce it to row echelon form by Gaussian elimination.
+- If a row becomes [0 0 ... 0 | c] with c not equal to 0, the system is inconsistent and has NO solution.
+- If no such row appears, the system is consistent and has a solution. If rank(A) = rank([A | b]) = number of unknowns, the solution is unique; if rank(A) = rank([A | b]) < number of unknowns, there are infinitely many solutions (free variables).
+Applied to the visible part: from X1 + X2 = 6 and 2X1 + 3X2 + ... (second equation cut off), the two equations are consistent unless the second equation reduces to a contradiction such as 0 = 5. With the full second equation, reduce the augmented matrix and check for a row of the form [0 0 | non-zero]: if it appears there is no solution, otherwise there is a solution (unique if the two equations are independent, which they are here, since the coefficients are not proportional).
+Long 3 - Solve dy/dx + 2x^2 + y = 0, y(0) = 1
+Rewrite as a first-order linear equation:
+dy/dx + y = -2x^2
+The integrating factor is:
+mu(x) = e^(integral of 1 dx) = e^x
+Multiply through by e^x:
+e^x dy/dx + e^x y = -2x^2 e^x
+d/dx (y e^x) = -2x^2 e^x
+Integrate both sides. Using integration by parts, integral of x^2 e^x dx = e^x (x^2 - 2x + 2), so:
+y e^x = -2 e^x (x^2 - 2x + 2) + C
+y = -2x^2 + 4x - 4 + C e^-x
+Apply the initial condition y(0) = 1:
+1 = -4 + C, so C = 5
+Answer:
+y = -2x^2 + 4x - 4 + 5 e^-x
+Check: y(0) = -4 + 5 = 1, as required. (Solution verified with a computer algebra system.)
+Additional answers from a second review (1:00 PM check)
+Second Review - Converting a differential equation to general form
+The general (standard) form of a first-order linear differential equation is dy/dx + P(x) y = Q(x). Example from the paper's own Long 3: dy/dx + 2x^2 + y = 0 becomes dy/dx + y = -2x^2, so P(x) = 1 and Q(x) = -2x^2. Once the equation is in this form, the integrating factor is e^(integral of P(x) dx) = e^x, and the solution follows as in Long 3 of the main paper: y = -2x^2 + 4x - 4 + 5 e^-x.
+Second Review - Annihilator operator
+For a linear differential equation with constant coefficients, the annihilator of a function is a differential operator D (where D = d/dx) that sends the function to zero: (D - a) annihilates e^(a x); D^(n + 1) annihilates any polynomial of degree n; (D^2 + b^2) annihilates sin(b x) and cos(b x). Method: apply the annihilator of the right-hand side to both sides of the equation; the result is a homogeneous equation whose solution contains the particular solution. Example: y'' - 3y' + 2y = e^(3x). The annihilator of e^(3x) is (D - 3), so applying it gives (D - 3)(D - 1)(D - 2) y = 0, and the particular solution has the form y = A e^(3x). Substituting it back: (9A - 9A + 2A) e^(3x) = e^(3x), so 2A = 1 and A = 1/2, giving the particular solution y = (1/2) e^(3x).`;
+  listCommunityReviews.mockResolvedValue([posted('r216', 'MTH401', 'midterm', r216)]);
+  listLegacyReviews.mockResolvedValue([]);
+  render(<ExamPaperCommunity user={null} subject="MTH401" term="midterm"/>);
+  expect(await screen.findByText('Long 1 - Eigenvalues of A = [1 0 -1; -1 2 -1; 0 1 2]')).toBeInTheDocument();
+  expect(screen.getByText('Long 2 - Does the system have a solution? (question incomplete in the post)')).toBeInTheDocument();
+  expect(screen.getByText('Long 3 - Solve dy/dx + 2x^2 + y = 0, y(0) = 1')).toBeInTheDocument();
+  expect(screen.getByText('Additional answers from a second review (1:00 PM check)')).toBeInTheDocument();
+  expect(screen.getByText('Second Review - Converting a differential equation to general form')).toBeInTheDocument();
+  expect(screen.getByText('Second Review - Annihilator operator')).toBeInTheDocument();
+  expect(document.querySelectorAll('.edx-paper-subhead')).toHaveLength(5);
+  const bullets = document.querySelectorAll('.edx-paper-bullets li');
+  expect(bullets).toHaveLength(3);
+  expect(bullets[0].textContent).toBe('Write the augmented matrix [A | b] of the system and reduce it to row echelon form by Gaussian elimination.');
+  expect(document.querySelector('.edx-paper-content').textContent).toContain('y = -2x^2 + 4x - 4 + 5 e^-x');
+  expect(document.querySelector('.edx-paper-content').textContent).toContain('Answer: the eigenvalues are lambda1 = 2, lambda2 = 3/2 + i sqrt(3)/2, lambda3 = 3/2 - i sqrt(3)/2.');
+  // The share carries the same formatted text (headings + bullets + appendix).
+  const share = screen.getAllByRole('link', { name: /Share on WhatsApp/ })[0];
+  const text = new URL(share.getAttribute('href')).searchParams.get('text');
+  expect(text).toContain('Long 1 - Eigenvalues of A = [1 0 -1; -1 2 -1; 0 1 2]');
+  expect(text).toContain('• Write the augmented matrix [A | b] of the system and reduce it to row echelon form by Gaussian elimination.');
+  expect(text).toContain('Additional answers from a second review (1:00 PM check)\nSecond Review - Converting a differential equation to general form');
+  expect(text).toContain('Join our WhatsApp Channel: https://whatsapp.com/channel/0029VbCDeqjG3R3aB64KIz45');
+  expect(text).toContain('Join our WhatsApp Group: https://chat.whatsapp.com/FqHhC0eSiD44IC0tLUMGPM?s=cl&p=a&iam=2');
+});

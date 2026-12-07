@@ -184,6 +184,9 @@ function renderReviewBlocks(blocks) {
     if (block.kind === 'list') {
       return <ol key={index} start={block.start} className="edx-paper-list">{block.items.map((item, itemIndex) => <li key={itemIndex}>{renderReviewContent(item)}</li>)}</ol>;
     }
+    if (block.kind === 'heading') {
+      return <div key={index} className="edx-paper-subhead">{renderReviewContent(block.text)}</div>;
+    }
     if (block.kind === 'section') {
       return <div key={index} className="edx-paper-section"><strong className="edx-paper-section-title">{block.title}</strong>{renderReviewBlocks(block.blocks)}</div>;
     }

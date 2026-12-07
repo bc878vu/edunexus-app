@@ -32,6 +32,7 @@ export function stripReviewLeadIns(value) {
 // Structured blocks: { kind: 'paragraph', text }
 //                     { kind: 'list', start, q, items }
 //                     { kind: 'bullets', items }
+//                     { kind: 'heading', text }        ("Long 1 - ..." / "Second Review - ...")
 //                     { kind: 'section', title, blocks }
 // A list keeps the original numbering (start) and whether items were
 // "Q1:" style (q) so the plain-text form re-renders identically.
@@ -40,13 +41,24 @@ export function stripReviewLeadIns(value) {
 const SECTION_DEFS = [
   { pattern: /^mcqs?$/i, title: 'MCQs' },
   { pattern: /^subjective$/i, title: 'Subjective' },
+  { pattern: /^objective$/i, title: 'Objective' },
+  { pattern: /^subjective\s+part$/i, title: 'Subjective' },
+  { pattern: /^objective\s+part$/i, title: 'Objective' },
   { pattern: /^short\s+questions?$/i, title: 'Short Questions' },
   { pattern: /^long\s+questions?$/i, title: 'Long Questions' },
+  { pattern: /^short\s+qs?$/i, title: 'Short Questions' },
+  { pattern: /^long\s+qs?$/i, title: 'Long Questions' },
   { pattern: /^short$/i, title: 'Short Questions' },
   { pattern: /^long$/i, title: 'Long Questions' },
   // Students write the abbreviations "S/Q" and "L/Q" for the same sections.
   { pattern: /^s\/q$/i, title: 'Short Questions' },
   { pattern: /^l\/q$/i, title: 'Long Questions' },
+  // "S.Qs:" / "L.Q:" — the same abbreviations dotted.
+  { pattern: /^s\.qs?$/i, title: 'Short Questions' },
+  { pattern: /^l\.q$/i, title: 'Long Questions' },
+  // "SQ 1. ..." / "LQ 1. ..." — the same abbreviations without the slash.
+  { pattern: /^sqs?$/i, title: 'Short Questions' },
+  { pattern: /^lqs?$/i, title: 'Long Questions' },
 ];
 const canonicalTitle = (raw) => {
   const def = SECTION_DEFS.find(d => d.pattern.test(raw.trim()));
@@ -58,12 +70,24 @@ const canonicalTitle = (raw) => {
 // title (with an optional ":"). "MCQs: From Handouts & Files." is a header
 // with prose content; "the mcqs were easy" is not a header.
 function nextColonHeader(s) {
-  const re = /(MCQs?|Subjective|Short\s+Questions?|Long\s+Questions?|Short|Long|S\/Q|L\/Q)\s*:/gi;
+  const re = /(MCQs?|Objective Part|Subjective Part|Objective|Subjective|Short\s+Questions?|Long\s+Questions?|Short\s+Qs?|Long\s+Qs?|Short|Long|S\/Q|L\/Q|S\.Qs?|L\.Q)\s*:/gi;
   for (const m of s.matchAll(re)) {
     const before = s.slice(0, m.index);
-    if (m.index === 0 || /[.!?]["')\]]?\s+$/.test(before)) {
+    if (m.index === 0 || /[.!?]["')\]\p{Extended_Pictographic}]?\s+$/u.test(before)) {
       return { index: m.index, end: m.index + m[0].length, title: canonicalTitle(m[1]) };
     }
+  }
+  return null;
+}
+
+// "SQ 1. ..." / "LQ 1. ..." — the S/Q and L/Q abbreviations without a
+// colon, directly before a numbered item ("SQ 1.define morphemes 2.Define
+// inflection ... LQ 1.five nouns ..."). The numbered-item lookahead and
+// the word boundary keep ordinary prose ("my sq score") out.
+function nextSqLqHeader(s) {
+  const re = /\b(S\/Q|L\/Q|SQ|LQ)\s+(?=\d{1,2}[.):])/g;
+  for (const m of s.matchAll(re)) {
+    return { index: m.index, end: m.index + m[0].length, title: canonicalTitle(m[1]) };
   }
   return null;
 }
@@ -82,11 +106,13 @@ function splitSections(text) {
     current = { title, text: '' };
   };
   for (const line of text.split('\n')) {
-    const bare = line.trim().match(/^(MCQs?|Subjective|Short\s+Questions?|Long\s+Questions?|Short|Long|S\/Q|L\/Q)\s*:?\s*$/i);
+    const bare = line.trim().match(/^(MCQs?|Objective Part|Subjective Part|Objective|Subjective|Short\s+Questions?|Long\s+Questions?|Short\s+Qs?|Long\s+Qs?|Short|Long|S\/Q|L\/Q|S\.Qs?|L\.Q|SQ|LQ)\s*:?\s*$/i);
     if (bare) { startSection(canonicalTitle(bare[1])); continue; }
     let rest = line;
     for (;;) {
-      const h = nextColonHeader(rest);
+      const colon = nextColonHeader(rest);
+      const sqLq = nextSqLqHeader(rest);
+      const h = colon && sqLq ? (colon.index <= sqLq.index ? colon : sqLq) : (colon || sqLq);
       if (!h) { appendText(rest); break; }
       appendText(rest.slice(0, h.index));
       startSection(h.title);
@@ -97,16 +123,18 @@ function splitSections(text) {
   return segments;
 }
 
-// A numbered-item marker: "1.", "1)", "1 -", "1:", "Q1:", "Q1." — or a bare
-// "1 " but only when the next word starts with a capital letter, so "2
-// brothers" or "10% or 1/10" never split. A bare "1:" needs the item to
-// start with a letter, quote or paren (see findMarkers), so times like
-// "9:30 AM" never become items. A marker must be preceded by
+// A numbered-item marker: "1.", "1)", "1 -", "1-", "1 :", "1 )", "Q1:",
+// "Q1." — or a bare "1 " but only when the next word starts with a capital
+// letter, so "2 brothers" or "10% or 1/10" never split. A bare "1:" needs
+// the item to start with a letter, quote or paren (see findMarkers), so
+// times like "9:30 AM" never become items. A marker must be preceded by
 // the start of the text, whitespace, or "(", so digits inside a larger
 // number ("4096", "2026") never match. The separator does NOT consume the
 // space after it: a rejected candidate such as "(6)" must not swallow the
-// separator the next real marker ("2 Assalam") needs.
-const MARKER_RE = /(^|[\s(])(Q\.?)?(\d{1,2})([.):]|\s+-\s+|\s+)(?=\s*[A-Za-z"'(0-9])/g;
+// separator the next real marker ("2 Assalam") needs. The "1-" form
+// ("1- level order traversal 2- array ...") and the spaced "1 )" form
+// ("1 )backup types 2) actively ...") are the same typo variants.
+const MARKER_RE = /(^|[\s(])(Q\.?)?(\d{1,2})([.):]|-\s+|\s+[.):]|\s+-\s+|\s+)(?=\s*[A-Za-z"'(0-9])/g;
 
 function findMarkers(chunk) {
   const found = [];
@@ -115,10 +143,20 @@ function findMarkers(chunk) {
     const q = Boolean(m[2]);
     const rest = chunk.slice(m.index + m[0].length);
     const after = (rest.match(/^\s*(\S)/) || [])[1] || '';
+    const afterText = rest.replace(/^\s+/, '');
     // A bare "N:" marker is a list item only when the item starts with a
     // letter, quote or paren — never a digit, so times ("9:30 AM") and
     // years ("1: 2026") never become items. ("Q1:" already allows ":".)
-    if (sep === ':' && !q && !/^[A-Za-z"'(/]/.test(after)) continue;
+    // The separator may carry a space ("1 : method"), so compare trimmed.
+    // A single digit followed by a space and a letter ("1 : 5 disadvantage
+    // of Diversity?") is a real item start, not a time or a year.
+    if (sep.trim() === ':' && !q && !/^[A-Za-z"'(/]/.test(after) && !/^\d\s+[A-Za-z]/.test(afterText)) continue;
+    // A spaced separator ("1 )") is a typo variant of a single-digit item
+    // number. "10 )" inside "( base 10 )notation" is a parenthesised
+    // number, not an item — two-digit numbers never take a spaced
+    // separator, or "7 bits( base 10 )notation represents" would lose its
+    // "10" to a phantom marker and split the list.
+    if (/^\s+[.):]$/.test(sep) && Number(m[3]) >= 10) continue;
     if (/^\s+$/.test(sep) && !/^[A-Z]/.test(after)) continue;
     if (/^[0-9]/.test(after)) {
       // The item text starts with a number ("6)4 kilobytes", "8)1/2
@@ -130,20 +168,41 @@ function findMarkers(chunk) {
       if (![')', ':', '-'].includes(sep.trim())) continue;
       if (!/^\d+(?:[\s/]|$)/.test(rest.replace(/^\s+/, ''))) continue;
     }
+    // A parenthesised marker "(1) Memorandum" starts at the "(" itself,
+    // so the "(" does not dangle at the end of the preceding paragraph or
+    // item — the list item is "Memorandum ...", not "( Memorandum ...".
     found.push({
-      pos: m.index + m[1].length,
+      pos: m[1] === '(' ? m.index : m.index + m[1].length,
       end: m.index + m[0].length,
       q,
       num: Number(m[3]),
+      sep,
+      paren: m[1] === '(',
     });
   }
   return found;
 }
 
-function validRunStart(chunk, pos) {
-  if (pos === 0) return true;
-  const before = chunk.slice(0, pos);
-  return /(^|\n)\s*$/.test(before) || /[.!?]["')\]]?\s+$/.test(before);
+function validRunStart(chunk, marker) {
+  const pos = marker.pos;
+  let before = chunk.slice(0, pos);
+  // A parenthesised marker "(1) Memorandum" starts at the "(" — judge by
+  // the text before it. But "(1 - lambda)" is maths inside parens, not a
+  // list item: its "(" belongs to the expression, so the run start is
+  // judged with the "(" in place and fails.
+  if (marker.paren && marker.sep !== ')' && marker.sep !== '.') before += '(';
+  if (/(^|\n)\s*$/.test(before)) return true;
+  // An emoji after a sentence ("..🙈 1. What is ...") still ends it.
+  if (/[.!?]["')\]\p{Extended_Pictographic}]?\s+$/u.test(before)) return true;
+  // A list introduced by a colon or dash ("Short thy: 1) ...", "Subjective
+  // type: Q1. ...", "3 marks questions: 1: ...", "types of lease:— 1-
+  // Operating lease 2- financial lease") starts right after it.
+  if (/[:–—]\s+$/.test(before)) return true;
+  // A list introduced by a bare section word ("Short question 1 : ...",
+  // "Short 1- rotate ...", "Long Questions 1. Explain ...") starts right
+  // after that word.
+  if (/\b(short|long|mcqs?|subjective|objective|questions?)\s+$/i.test(before)) return true;
+  return false;
 }
 
 // Group consecutive markers (1, 2, 3 … or Q1, Q2, Q3 …) into runs. A run
@@ -156,8 +215,13 @@ function findListRuns(markers, chunk, allowSingle) {
   const runs = [];
   let run = [];
   const flush = () => {
-    if (run.length >= 2 && validRunStart(chunk, run[0].pos)) runs.push(run);
-    else if (allowSingle && run.length === 1 && validRunStart(chunk, run[0].pos)) runs.push(run);
+    // A run of 3+ parenthesised markers "(1) ... (2) ... (3) ..." is a
+    // list even when it follows a bare date prefix ("ENG201 -7th Dec (1)
+    // Memorandum ...") with no terminator or colon before it. Two alone
+    // are not enough — "(1) + (2) = 3" is maths, not a list.
+    const parenRun = run.length >= 3 && run[0].paren;
+    if (run.length >= 2 && (validRunStart(chunk, run[0]) || parenRun)) runs.push(run);
+    else if (allowSingle && run.length === 1 && validRunStart(chunk, run[0])) runs.push(run);
     run = [];
   };
   for (const c of markers) {
@@ -182,7 +246,22 @@ function splitNumberedLists(chunk, allowSingle = false) {
   let cursor = 0;
   for (const run of runs) {
     const before = chunk.slice(cursor, run[0].pos).trim();
-    if (before) blocks.push({ kind: 'paragraph', text: before });
+    if (before) {
+      // A section-label word ("Short Question") at the end of the text
+      // before a list belongs to the list, not the preceding prose — emit
+      // it as its own line, matching the tail cut for labels after a list
+      // ("Mcqs some from files. Short Question 1 Cerci ..." -> paragraph
+      // "Mcqs some from files.", paragraph "Short Question", list).
+      const labelAtEnd = before.match(/^(.*?)\b(short\s+questions?|long\s+questions?|short|long|mcqs?|subjective|objective|questions?)\s*$/i);
+      if (labelAtEnd && labelAtEnd[1].trim()) {
+        blocks.push({ kind: 'paragraph', text: labelAtEnd[1].trim() });
+        blocks.push({ kind: 'paragraph', text: labelAtEnd[2] });
+      } else if (labelAtEnd) {
+        blocks.push({ kind: 'paragraph', text: labelAtEnd[2] });
+      } else {
+        blocks.push({ kind: 'paragraph', text: before });
+      }
+    }
     const lastMarker = run[run.length - 1];
     // The last item ends at the next candidate marker, a blank line, or
     // the chunk end — a trailing "4. Fourth" after a 1, 2 run must not be
@@ -200,6 +279,20 @@ function splitNumberedLists(chunk, allowSingle = false) {
     if (label) {
       const labelPos = lastMarker.end + label.index + label[1].length;
       if (labelPos > lastMarker.end && labelPos < cutEnd) cutEnd = labelPos;
+    }
+    // A section-label word ("Long question") sitting between the last item
+    // and the next list belongs to the next list, not the last item — cut
+    // the item before it so the tail recursion renders it as its own line
+    // ("Write a note on chronological order Long question 1- write ..." ->
+    // item "Write a note on chronological order", line "Long question",
+    // list "1. write a note on classification ...").
+    if (nextIdx !== -1) {
+      const itemSlice = chunk.slice(lastMarker.end, lastEnd);
+      const tailLabel = itemSlice.match(/(short\s+questions?|long\s+questions?|short|long|mcqs?|subjective|objective|questions?)\s*$/i);
+      if (tailLabel) {
+        const tailLabelPos = lastMarker.end + tailLabel.index;
+        if (tailLabelPos > lastMarker.end && tailLabelPos < cutEnd) cutEnd = tailLabelPos;
+      }
     }
     const items = run.map((marker, i) => {
       const end = i + 1 < run.length ? run[i + 1].pos : cutEnd;
@@ -223,6 +316,104 @@ function splitNumberedLists(chunk, allowSingle = false) {
   return blocks;
 }
 
+// ---------------------------------------------------------------------------
+// Line-level structure (round 3): solved papers arrive with REAL line
+// breaks — "Long 1 - <title>" headings, worked solutions and code on one
+// line each, dash-bullet method steps, and an "Additional answers from a
+// second review" appendix. The card renders <p> with pre-wrap and the
+// share text keeps "\n", so a multi-line paragraph already shows one line
+// per step — the line pass only has to carve out the headings, the
+// appendix section and the dash bullets. Plain runs still go through the
+// numbered-list splitter.
+// ---------------------------------------------------------------------------
+
+// A question heading is a whole line "Long 1 - <title>", "Short 2 - ...",
+// "MCQ 1 - ...", "Q 1 - ..." or "Question 1: ...". The title must not
+// itself contain another heading (an inline "Question 1: ... Question 2:
+// ..." is not a heading) and is capped at 160 chars so a run-on line
+// never swallows the whole review. "Short 1 similarities ..." has no
+// dash/colon after the number, so it is not a heading.
+const QUESTION_HEADING_RE = /^(Long|Short|MCQ|Q|Question)\s*(\d{1,2})\s*([-–—:])\s*(.+)$/i;
+const SECOND_REVIEW_HEADING_RE = /^Second\s+Review\s*[-–—:]\s*(.+)$/i;
+const ADDITIONAL_SECTION_RE = /^(Additional\s+answers?\b.*|Second\s+review\s+answers?\b.*)$/i;
+// A dash line is a maths line when it starts with a bare identifier
+// followed by an operator ("- lambda^3 ...", "- dy/dx + y = ..."), or a
+// function call that contains "=" or "^" ("- sin(x) + cos(x) = 0"). A
+// sentence ("- If no such row appears, the system is consistent ...",
+// "- Note (see lecture 5) ...") starts with a word followed by another
+// word, so it stays a bullet.
+const MATH_DASH_RE = /^-\s*[A-Za-z]\w*\s*(\^|[+\-*/=<>])/;
+const MATH_FN_RE = /^-\s*[A-Za-z]\w*\s*\(/;
+const isMathDashLine = (line) => MATH_DASH_RE.test(line) || (MATH_FN_RE.test(line) && /[=^]/.test(line));
+// A dash bullet is a line starting "- " followed by a letter, quote or
+// paren. A math line never qualifies: "-lambda^3" has no space after the
+// dash and "- 2x^2" starts with a digit.
+const DASH_BULLET_RE = /^-\s+[A-Za-z"'(]/;
+
+function matchQuestionHeading(line) {
+  const m = line.match(QUESTION_HEADING_RE);
+  if (!m) return null;
+  const title = m[4].trim();
+  if (!title || title.length > 160) return null;
+  if (/\b(Long|Short|MCQ|Q|Question)\s*\d{1,2}\s*[-–—:]/.test(title)) return null;
+  // "Q1: ..." is a numbered item (round-1 "Q1:" style), not a heading — a
+  // bare "Q" needs a space before the number ("Q 1: ...") or a dash
+  // separator ("Q1 - ...").
+  if (/^q$/i.test(m[1]) && m[3] === ':' && !/^Q\s+\d/i.test(line)) return null;
+  return m;
+}
+
+// Line pass over one section segment. Returns flat items:
+//   { kind: 'paragraph'|'list'|'bullets', ... }  (as before)
+//   { kind: 'heading', text }                    ("Long 1 - ..." / "Second Review - ...")
+//   { kind: 'sectionStart', title }              ("Additional answers from a second review ...")
+// A blank line ends the current plain run, so paragraphs stay separate.
+function splitStructuredLines(text, allowSingle) {
+  const items = [];
+  let plain = [];
+  let bullets = [];
+  const flushPlain = () => {
+    if (!plain.length) return;
+    items.push(...splitNumberedLists(plain.join('\n'), allowSingle));
+    plain = [];
+  };
+  const flushBullets = () => {
+    if (!bullets.length) return;
+    items.push({ kind: 'bullets', items: bullets });
+    bullets = [];
+  };
+  for (const line of String(text || '').split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed) { flushPlain(); flushBullets(); continue; }
+    if (matchQuestionHeading(trimmed) || SECOND_REVIEW_HEADING_RE.test(trimmed)) {
+      flushPlain(); flushBullets();
+      items.push({ kind: 'heading', text: trimmed });
+      continue;
+    }
+    if (ADDITIONAL_SECTION_RE.test(trimmed)) {
+      flushPlain(); flushBullets();
+      items.push({ kind: 'sectionStart', title: trimmed });
+      continue;
+    }
+    if (DASH_BULLET_RE.test(trimmed) && !isMathDashLine(trimmed)) {
+      // A dash line that is a maths line ("- lambda^3 + 5 lambda^2 - 9
+      // lambda + 6 = 0", "- dy/dx + y = -2x^2") is an equation step, not a
+      // bullet. A real method step ("- Write the augmented matrix ...",
+      // "- If no such row appears, the system is consistent ...") starts
+      // with a sentence word, not a bare identifier followed by an
+      // operator.
+      flushPlain();
+      bullets.push(trimmed.replace(/^-\s+/, ''));
+      continue;
+    }
+    flushBullets();
+    plain.push(line);
+  }
+  flushPlain();
+  flushBullets();
+  return items;
+}
+
 export function formatReviewBlocks(value) {
   const text = String(value || '').replace(/\r\n?/g, '\n').trim();
   if (!text) return [];
@@ -230,21 +421,52 @@ export function formatReviewBlocks(value) {
   // never split a list inside code.
   if (text.includes('```')) return [{ kind: 'paragraph', text }];
   const blocks = [];
+  let open = null; // currently open "Additional answers" section
+  const pushBlock = (b) => { if (open) open.blocks.push(b); else blocks.push(b); };
+  const closeOpen = () => { if (open) { blocks.push(open); open = null; } };
   for (const seg of splitSections(text)) {
+    const items = splitStructuredLines(seg.text, seg.title != null);
+    if (seg.title == null) {
+      for (const item of items) {
+        if (item.kind === 'sectionStart') {
+          closeOpen();
+          open = { kind: 'section', title: item.title, blocks: [] };
+          continue;
+        }
+        pushBlock(item);
+      }
+      continue;
+    }
     // Inside a labelled section a lone "1. ..." is unambiguously a list item.
-    const inner = splitNumberedLists(seg.text, seg.title != null);
-    if (seg.title == null) { blocks.push(...inner); continue; }
     // An MCQs section with no numbered items is usually one
     // fill-in-the-blank stem per sentence — show it as bullets, not a blob.
-    if (seg.title === 'MCQs' && inner.length === 1 && inner[0].kind === 'paragraph') {
-      const sentences = splitMcqSentences(inner[0].text);
+    if (seg.title === 'MCQs' && items.length === 1 && items[0].kind === 'paragraph') {
+      const sentences = splitMcqSentences(items[0].text);
       if (sentences && sentences.length >= 2) {
+        closeOpen();
         blocks.push({ kind: 'section', title: seg.title, blocks: [{ kind: 'bullets', items: sentences }] });
         continue;
       }
     }
-    blocks.push({ kind: 'section', title: seg.title, blocks: inner });
+    // A labelled section may still hold question headings / dash bullets
+    // (a solved paper filed under "Short Questions:") — wrap the line-pass
+    // result in the labelled section. A sectionStart inside it breaks out
+    // into its own section.
+    let section = { kind: 'section', title: seg.title, blocks: [] };
+    for (const item of items) {
+      if (item.kind === 'sectionStart') {
+        if (section.blocks.length) blocks.push(section);
+        section = null;
+        closeOpen();
+        open = { kind: 'section', title: item.title, blocks: [] };
+        continue;
+      }
+      if (section) section.blocks.push(item);
+      else pushBlock(item);
+    }
+    if (section && section.blocks.length) blocks.push(section);
   }
+  closeOpen();
   return blocks;
 }
 
@@ -303,6 +525,7 @@ function splitMcqSentences(text) {
 
 function blockToText(block) {
   if (block.kind === 'paragraph') return block.text;
+  if (block.kind === 'heading') return block.text;
   if (block.kind === 'bullets') {
     return block.items.map((item) => '• ' + item).join('\n');
   }
@@ -311,8 +534,16 @@ function blockToText(block) {
       ? 'Q' + (block.start + i) + ': ' + item
       : (block.start + i) + '. ' + item)).join('\n');
   }
-  return block.title + ':\n' + block.blocks.map(blockToText).join('\n');
+  // Canonical section labels print as "MCQs:" / "Short Questions:"; an
+  // appendix title ("Additional answers from a second review (1:00 PM
+  // check)") is already a complete line and prints as-is, without a colon.
+  const title = SECTION_LABEL_TITLES.has(block.title) ? block.title + ':' : block.title;
+  return title + '\n' + block.blocks.map(blockToText).join('\n');
 }
+
+// Titles that are section labels (printed with a trailing colon in the
+// share text). Any other section title is an appendix line printed as-is.
+const SECTION_LABEL_TITLES = new Set(['MCQs', 'Subjective', 'Objective', 'Short Questions', 'Long Questions']);
 
 // Plain-text form: same words, one numbered item per line, labelled
 // sections. Used for the WhatsApp share / copy text.

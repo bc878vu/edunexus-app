@@ -270,3 +270,328 @@ test('sentence splitting never touches prose outside an MCQs section', () => {
     'Application to selection, preservation etc. (food technology).',
   ] }]);
 });
+
+// ---------------------------------------------------------------------------
+// Round 3 (2026-12-07): solved papers (R216 MTH401, R217 CS101) and the
+// audited recurring shapes. Exact stored texts, display only. The audit
+// covered all 226 reviews in paper-reviews-2026-12-07.md: 74 had a
+// structural signal and 71 now render structured; the 3 left as prose are
+// "Subjective part also very easy 1. ..." (R163/R206, no colon, markers
+// follow prose words) and R176 (a "3:8" ratio, not a list).
+// ---------------------------------------------------------------------------
+
+const R216 = `SOLVED - Midterm Current Paper, Fall 2026. Solved and verified with a computer algebra system. The second long question is incomplete in the shared post (its second equation was cut off), so it is answered with the method and the consistency test that the question asks for.
+Long 1 - Eigenvalues of A = [1 0 -1; -1 2 -1; 0 1 2]
+Eigenvalues lambda are the roots of the characteristic equation det(A - lambda I) = 0.
+| 1-lambda 0 -1 |
+| -1 2-lambda -1 | = 0
+| 0 1 2-lambda |
+Expanding along the first row:
+(1 - lambda)[(2 - lambda)(2 - lambda) - (-1)(1)] - det[[-1, 2-lambda],[0, 1]]
+= (1 - lambda)[(2 - lambda)^2 + 1] + 1
+= (1 - lambda)(lambda^2 - 4 lambda + 5) + 1
+= -lambda^3 + 5 lambda^2 - 9 lambda + 6 = 0
+lambda^3 - 5 lambda^2 + 9 lambda - 6 = 0
+lambda = 2 is a root (8 - 20 + 18 - 6 = 0), so factor out (lambda - 2):
+(lambda - 2)(lambda^2 - 3 lambda + 3) = 0
+So lambda = 2, or lambda^2 - 3 lambda + 3 = 0. By the quadratic formula:
+lambda = [3 +/- sqrt(9 - 12)] / 2 = [3 +/- sqrt(-3)] / 2 = 3/2 +/- i sqrt(3)/2
+Answer: the eigenvalues are lambda1 = 2, lambda2 = 3/2 + i sqrt(3)/2, lambda3 = 3/2 - i sqrt(3)/2. One eigenvalue is real (2) and the other two form a complex conjugate pair.
+Long 2 - Does the system have a solution? (question incomplete in the post)
+The shared post gives only the first equation, X1 + X2 = 6, and the start of the second, 2X1 + 3X2 + ..., so the full system cannot be solved numerically from the post. The method the question tests is the consistency test for a system of linear equations:
+- Write the augmented matrix [A | b] of the system and reduce it to row echelon form by Gaussian elimination.
+- If a row becomes [0 0 ... 0 | c] with c not equal to 0, the system is inconsistent and has NO solution.
+- If no such row appears, the system is consistent and has a solution. If rank(A) = rank([A | b]) = number of unknowns, the solution is unique; if rank(A) = rank([A | b]) < number of unknowns, there are infinitely many solutions (free variables).
+Applied to the visible part: from X1 + X2 = 6 and 2X1 + 3X2 + ... (second equation cut off), the two equations are consistent unless the second equation reduces to a contradiction such as 0 = 5. With the full second equation, reduce the augmented matrix and check for a row of the form [0 0 | non-zero]: if it appears there is no solution, otherwise there is a solution (unique if the two equations are independent, which they are here, since the coefficients are not proportional).
+Long 3 - Solve dy/dx + 2x^2 + y = 0, y(0) = 1
+Rewrite as a first-order linear equation:
+dy/dx + y = -2x^2
+The integrating factor is:
+mu(x) = e^(integral of 1 dx) = e^x
+Multiply through by e^x:
+e^x dy/dx + e^x y = -2x^2 e^x
+d/dx (y e^x) = -2x^2 e^x
+Integrate both sides. Using integration by parts, integral of x^2 e^x dx = e^x (x^2 - 2x + 2), so:
+y e^x = -2 e^x (x^2 - 2x + 2) + C
+y = -2x^2 + 4x - 4 + C e^-x
+Apply the initial condition y(0) = 1:
+1 = -4 + C, so C = 5
+Answer:
+y = -2x^2 + 4x - 4 + 5 e^-x
+Check: y(0) = -4 + 5 = 1, as required. (Solution verified with a computer algebra system.)
+Additional answers from a second review (1:00 PM check)
+Second Review - Converting a differential equation to general form
+The general (standard) form of a first-order linear differential equation is dy/dx + P(x) y = Q(x). Example from the paper's own Long 3: dy/dx + 2x^2 + y = 0 becomes dy/dx + y = -2x^2, so P(x) = 1 and Q(x) = -2x^2. Once the equation is in this form, the integrating factor is e^(integral of P(x) dx) = e^x, and the solution follows as in Long 3 of the main paper: y = -2x^2 + 4x - 4 + 5 e^-x.
+Second Review - Annihilator operator
+For a linear differential equation with constant coefficients, the annihilator of a function is a differential operator D (where D = d/dx) that sends the function to zero: (D - a) annihilates e^(a x); D^(n + 1) annihilates any polynomial of degree n; (D^2 + b^2) annihilates sin(b x) and cos(b x). Method: apply the annihilator of the right-hand side to both sides of the equation; the result is a homogeneous equation whose solution contains the particular solution. Example: y'' - 3y' + 2y = e^(3x). The annihilator of e^(3x) is (D - 3), so applying it gives (D - 3)(D - 1)(D - 2) y = 0, and the particular solution has the form y = A e^(3x). Substituting it back: (9A - 9A + 2A) e^(3x) = e^(3x), so 2A = 1 and A = 1/2, giving the particular solution y = (1/2) e^(3x).`;
+
+const R217 = `SOLVED - Midterm Current Paper, Fall 2026. Solved from the CS101 Introduction to Computing handout. Every program below was compiled and run with g++ and the output shown is the real run output, with the illustrative inputs stated in each program. The exact MCQs were not shared in the post, so no MCQ answers can be given here.
+Short 1 - Swap two numbers using a third variable
+The third variable holds one value while the two numbers are exchanged.
+#include <iostream>
+using namespace std;
+int main() {
+int a = 5, b = 10, temp;
+temp = a;
+a = b;
+b = temp;
+cout << "a = " << a << ", b = " << b << endl;
+return 0;
+}
+Verified output (run with g++, inputs a = 5, b = 10):
+a = 10, b = 5
+Short 2 - Even and odd numbers from 1 to 20 using a for loop
+A number is even when n % 2 == 0, and odd otherwise.
+#include <iostream>
+using namespace std;
+int main() {
+for (int i = 1; i <= 20; i++) {
+if (i % 2 == 0)
+cout << i << " is even" << endl;
+else
+cout << i << " is odd" << endl;
+}
+return 0;
+}
+Verified output (run with g++), first six lines:
+1 is odd
+2 is even
+3 is odd
+4 is even
+5 is odd
+6 is even
+... and so on up to 20 is even.
+Short 3 - Third short question
+The third short question was not shown on the page where the paper was shared, so it cannot be answered here.
+Long 1 - Check whether a number is prime
+A prime number is greater than 1 and is divisible only by 1 and itself. The program tests division by every number from 2 up to n / 2.
+#include <iostream>
+using namespace std;
+int main() {
+int n = 17, i, isPrime = 1;
+for (i = 2; i <= n / 2; i++) {
+if (n % i == 0) { isPrime = 0; break; }
+}
+if (isPrime)
+cout << n << " is prime" << endl;
+else
+cout << n << " is not prime" << endl;
+return 0;
+}
+Verified output (run with g++, input 17):
+17 is prime
+Long 2 - Largest number among three numbers
+Start by assuming the first number is the largest, then replace it whenever a bigger one is found.
+#include <iostream>
+using namespace std;
+int main() {
+int a = 12, b = 45, c = 23, largest = a;
+if (b > largest) largest = b;
+if (c > largest) largest = c;
+cout << "Largest = " << largest << endl;
+return 0;
+}
+Verified output (run with g++, inputs 12, 45, 23):
+Largest = 45
+Long 3 - Factorial of a number using a while loop
+The factorial of n is 1 x 2 x 3 x ... x n. The while loop multiplies the running product by i and increases i until i passes n.
+#include <iostream>
+using namespace std;
+int main() {
+int n = 5, fact = 1, i = 1;
+while (i <= n) {
+fact = fact * i;
+i++;
+}
+cout << "Factorial of " << n << " = " << fact << endl;
+return 0;
+}
+Verified output (run with g++, input 5):
+Factorial of 5 = 120`;
+
+// Word check for solved papers: no numbered lists are produced, so the
+// formatted text must contain exactly the raw words — only the "- " bullet
+// markers become "•" bullets, which the formatted-side helper already
+// strips. (The shared wordsOfRawSectioned also strips "(N)" markers,
+// which would eat maths like "D^(n + 1)" — so solved papers use this
+// lighter helper.)
+const wordsOfRawSolved = (raw) => raw.replace(/^-\s+/gm, ' ').replace(/\s+/g, ' ').trim();
+
+test('R216: solved paper renders as headings + worked lines + dash bullets + appendix section', () => {
+  const blocks = formatReviewBlocks(R216);
+  expect(blocks.map((b) => b.kind)).toEqual(['paragraph', 'heading', 'paragraph', 'heading', 'paragraph', 'bullets', 'paragraph', 'heading', 'paragraph', 'section']);
+  expect(blocks[1]).toEqual({ kind: 'heading', text: 'Long 1 - Eigenvalues of A = [1 0 -1; -1 2 -1; 0 1 2]' });
+  expect(blocks[2].text.split('\n')).toHaveLength(15);
+  expect(blocks[2].text).toContain('Answer: the eigenvalues are lambda1 = 2, lambda2 = 3/2 + i sqrt(3)/2, lambda3 = 3/2 - i sqrt(3)/2.');
+  expect(blocks[3]).toEqual({ kind: 'heading', text: 'Long 2 - Does the system have a solution? (question incomplete in the post)' });
+  expect(blocks[5]).toEqual({ kind: 'bullets', items: [
+    'Write the augmented matrix [A | b] of the system and reduce it to row echelon form by Gaussian elimination.',
+    'If a row becomes [0 0 ... 0 | c] with c not equal to 0, the system is inconsistent and has NO solution.',
+    'If no such row appears, the system is consistent and has a solution. If rank(A) = rank([A | b]) = number of unknowns, the solution is unique; if rank(A) = rank([A | b]) < number of unknowns, there are infinitely many solutions (free variables).',
+  ] });
+  expect(blocks[6].text).toContain('Applied to the visible part:');
+  expect(blocks[7]).toEqual({ kind: 'heading', text: 'Long 3 - Solve dy/dx + 2x^2 + y = 0, y(0) = 1' });
+  expect(blocks[8].text.split('\n')).toHaveLength(15);
+  expect(blocks[8].text).toContain('y = -2x^2 + 4x - 4 + 5 e^-x');
+  expect(blocks[9].title).toBe('Additional answers from a second review (1:00 PM check)');
+  expect(blocks[9].blocks.map((b) => b.kind)).toEqual(['heading', 'paragraph', 'heading', 'paragraph']);
+  expect(blocks[9].blocks[0]).toEqual({ kind: 'heading', text: 'Second Review - Converting a differential equation to general form' });
+  expect(blocks[9].blocks[2]).toEqual({ kind: 'heading', text: 'Second Review - Annihilator operator' });
+  expect(blocks[9].blocks[3].text).toContain('The annihilator of e^(3x) is (D - 3)');
+  const text = formatReviewText(R216);
+  expect(text).toContain('Long 1 - Eigenvalues of A = [1 0 -1; -1 2 -1; 0 1 2]');
+  expect(text).toContain('• Write the augmented matrix [A | b] of the system and reduce it to row echelon form by Gaussian elimination.');
+  expect(text).toContain('Additional answers from a second review (1:00 PM check)\nSecond Review - Converting a differential equation to general form');
+  expect(wordsOfFormatted(text)).toBe(wordsOfRawSolved(R216));
+});
+
+test('R217: solved paper with code renders headings + code lines verbatim', () => {
+  const blocks = formatReviewBlocks(R217);
+  expect(blocks.map((b) => b.kind)).toEqual(['paragraph', 'heading', 'paragraph', 'heading', 'paragraph', 'heading', 'paragraph', 'heading', 'paragraph', 'heading', 'paragraph', 'heading', 'paragraph']);
+  expect(blocks[1]).toEqual({ kind: 'heading', text: 'Short 1 - Swap two numbers using a third variable' });
+  expect(blocks[2].text).toContain('#include <iostream>');
+  expect(blocks[2].text).toContain('cout << "a = " << a << ", b = " << b << endl;');
+  expect(blocks[2].text).toContain('Verified output (run with g++, inputs a = 5, b = 10):\na = 10, b = 5');
+  expect(blocks[3]).toEqual({ kind: 'heading', text: 'Short 2 - Even and odd numbers from 1 to 20 using a for loop' });
+  expect(blocks[5]).toEqual({ kind: 'heading', text: 'Short 3 - Third short question' });
+  expect(blocks[7]).toEqual({ kind: 'heading', text: 'Long 1 - Check whether a number is prime' });
+  expect(blocks[9]).toEqual({ kind: 'heading', text: 'Long 2 - Largest number among three numbers' });
+  expect(blocks[11]).toEqual({ kind: 'heading', text: 'Long 3 - Factorial of a number using a while loop' });
+  const text = formatReviewText(R217);
+  expect(text).toContain('Short 1 - Swap two numbers using a third variable');
+  expect(wordsOfFormatted(text)).toBe(wordsOfRawSolved(R217));
+});
+
+test('colon-introduced lists split: "3 marks questions: 1: ..." and "Subjective type: Q1. ..."', () => {
+  const r9 = 'Mcqs from handouts. 3 marks questions: 1: Explain the terms Critical volume, Critical pressure, Critical temperature. 2: Examples of nearly reversible processes. 3: Four colligative properties. 5 marks questions: 1: Effect of temperature on heat capacity. 2: Points to be considered while writing thermochemical equations. 3: Effect of temperature and wavelength on refractive index.';
+  const b9 = formatReviewBlocks(r9);
+  expect(b9[0]).toEqual({ kind: 'paragraph', text: 'Mcqs from handouts. 3 marks questions:' });
+  expect(b9[1]).toEqual({ kind: 'list', start: 1, q: false, items: ['Explain the terms Critical volume, Critical pressure, Critical temperature.', 'Examples of nearly reversible processes.', 'Four colligative properties. 5 marks questions:'] });
+  expect(b9[2]).toEqual({ kind: 'list', start: 1, q: false, items: ['Effect of temperature on heat capacity.', 'Points to be considered while writing thermochemical equations.', 'Effect of temperature and wavelength on refractive index.'] });
+  const r82 = 'Paper at 9:30 am. Objective sare ki sare handouts se hi thi. Subjective type: Q1. Difference BTW positive and negative consequences of baby faced people in interpersonal experiences? Q2. Difference btw experiment of Mundane or realism? Q3. What is a research question and how to write it uskae kuch points likhny thy ye handouts mein short question hai? Q4. Three points batanay thy Why lying is successful? Q5. Define Variable and write it\'s two types?';
+  expect(formatReviewBlocks(r82)).toEqual([
+    { kind: 'paragraph', text: 'Paper at 9:30 am. Objective sare ki sare handouts se hi thi. Subjective type:' },
+    { kind: 'list', start: 1, q: true, items: ['Difference BTW positive and negative consequences of baby faced people in interpersonal experiences?', 'Difference btw experiment of Mundane or realism?', 'What is a research question and how to write it uskae kuch points likhny thy ye handouts mein short question hai?', 'Three points batanay thy Why lying is successful?', 'Define Variable and write it\'s two types?'] },
+  ]);
+});
+
+test('parenthesised markers (1) (2) ... split without dangling parens', () => {
+  const r19 = 'ENG201 - 7th Dec. (1) Memorandum is Breif, informal report. (2) with block format, all new paragraphs are left aligned (not indented). Short answers: (3) three implicit purposes of writing business documents. (4) three guidelines to compose concrete and convincing messages. Long questions answers: 5 True false in each Question. To everyone who is reading this review, Practice Paradox mcqs for concepts building. Read handouts thoroughly. Be conceptual. Read Headings and then sub-headings for short answers.';
+  expect(formatReviewBlocks(r19)).toEqual([
+    { kind: 'paragraph', text: 'ENG201 - 7th Dec.' },
+    { kind: 'list', start: 1, q: false, items: ['Memorandum is Breif, informal report.', 'with block format, all new paragraphs are left aligned (not indented). Short answers:', 'three implicit purposes of writing business documents.', 'three guidelines to compose concrete and convincing messages. Long questions answers:', 'True false in each Question. To everyone who is reading this review, Practice Paradox mcqs for concepts building. Read handouts thoroughly. Be conceptual. Read Headings and then sub-headings for short answers.'] },
+  ]);
+  // R147: the same shape after a bare date prefix ("ENG201 -7th Dec (1) ...").
+  const r147 = 'ENG201 -7th Dec (1) Memorandum is Breif, informal report (2) with block format, all new paragraphs are indented or start with 5 spaces (3) difference between chronological and non chronological reports (4) how to improve a business letter, (5) how to write a formal letter';
+  expect(formatReviewBlocks(r147)).toEqual([
+    { kind: 'paragraph', text: 'ENG201 -7th Dec' },
+    { kind: 'list', start: 1, q: false, items: ['Memorandum is Breif, informal report', 'with block format, all new paragraphs are indented or start with 5 spaces', 'difference between chronological and non chronological reports', 'how to improve a business letter,', 'how to write a formal letter'] },
+  ]);
+});
+
+test('"1-" dash markers and spaced "1 )" markers split, but date ranges never do', () => {
+  expect(formatReviewBlocks('1- level order traversal batana tha? 2- array di thi os ko next() or remove() krna tha? 3- queue no thy? 4 - Bohat easy paper tha.')).toEqual([
+    { kind: 'list', start: 1, q: false, items: ['level order traversal batana tha?', 'array di thi os ko next() or remove() krna tha?', 'queue no thy?', 'Bohat easy paper tha.'] },
+  ]);
+  expect(formatReviewBlocks('1 )backup types and type name 2) actively access configuration 3) backup ma sa some msqs tha')).toEqual([
+    { kind: 'list', start: 1, q: false, items: ['backup types and type name', 'actively access configuration', 'backup ma sa some msqs tha'] },
+  ]);
+  expect(formatReviewBlocks('Paper on 07-12-2026 was easy. Lectures 1-5 covered.')).toEqual([
+    { kind: 'paragraph', text: 'Paper on 07-12-2026 was easy. Lectures 1-5 covered.' },
+  ]);
+});
+
+test('SQ/LQ labels and Objective/Subjective Part sections split', () => {
+  const r181 = 'Aoa everyone Eng 509 Date: 7 dec Time: 12.30 Mcqs almost files and some from handouts SQ 1.define morphemes 2.Define inflection 3.three borrowed language LQ 1.five nouns of regular inflection 2.undeciable step process Ak yaad ni Objective and subjective 80% mam ki files s cover ho gya tha';
+  const b = formatReviewBlocks(r181);
+  expect(b[0]).toEqual({ kind: 'paragraph', text: 'Aoa everyone Eng 509 Date: 7 dec Time: 12.30 Mcqs almost files and some from handouts' });
+  expect(b[1]).toEqual({ kind: 'section', title: 'Short Questions', blocks: [{ kind: 'list', start: 1, q: false, items: ['define morphemes', 'Define inflection', 'three borrowed language'] }] });
+  expect(b[2].title).toBe('Long Questions');
+  expect(b[2].blocks[0].items[0]).toBe('five nouns of regular inflection');
+  const r95 = 'Paper bhtt easy tha sara paper handouts or short notes sa aya tha sab mcqs conceptual tha. Subjective part: 1. Advantages of buying a franchise. 2. Wantrepreneurs and their characteristics. 3. Co- entrepreneurs. 4. Women entrepreneurs and the factors that raise women entrepreneurs other then social media. 5. Piggy bank franchise.';
+  expect(formatReviewBlocks(r95)[1]).toEqual({ kind: 'section', title: 'Subjective', blocks: [{ kind: 'list', start: 1, q: false, items: ['Advantages of buying a franchise.', 'Wantrepreneurs and their characteristics.', 'Co- entrepreneurs.', 'Women entrepreneurs and the factors that raise women entrepreneurs other then social media.', 'Piggy bank franchise.'] }] });
+  // "S.Qs:" / "L.Q:" dotted abbreviations are sections too.
+  expect(formatReviewBlocks('S.Qs: 1. First short. 2. Second short.')[0].title).toBe('Short Questions');
+  expect(formatReviewBlocks('L.Q: 1. First long. 2. Second long.')[0].title).toBe('Long Questions');
+});
+
+test('"N:" items may start with a single digit word, but never a time or a year', () => {
+  expect(formatReviewBlocks('Short question 1 : 5 disadvantage of Diversity? 2 : which is the best way to collect information?')).toEqual([
+    { kind: 'paragraph', text: 'Short question' },
+    { kind: 'list', start: 1, q: false, items: ['5 disadvantage of Diversity?', 'which is the best way to collect information?'] },
+  ]);
+});
+
+test('a label word between two lists stays with the second list', () => {
+  const r132 = 'Paper allhumdillah acha ho gya Short questions 1- Difference between memorandum and letter 2- Write a note on chronological order Long question 1- write a note on classification 2- write a letter to your friend who got distinction in exam';
+  const b = formatReviewBlocks(r132);
+  expect(b[0]).toEqual({ kind: 'paragraph', text: 'Paper allhumdillah acha ho gya' });
+  expect(b[1]).toEqual({ kind: 'paragraph', text: 'Short questions' });
+  expect(b[2]).toEqual({ kind: 'list', start: 1, q: false, items: ['Difference between memorandum and letter', 'Write a note on chronological order'] });
+  expect(b[3]).toEqual({ kind: 'paragraph', text: 'Long question' });
+  expect(b[4]).toEqual({ kind: 'list', start: 1, q: false, items: ['write a note on classification', 'write a letter to your friend who got distinction in exam'] });
+});
+
+test('dash bullets form for method steps, but maths lines never become bullets', () => {
+  const steps = 'The method is:\n- Write the augmented matrix [A | b] of the system and reduce it to row echelon form.\n- If a row becomes [0 0 ... 0 | c] with c not equal to 0, the system is inconsistent.\n- If no such row appears, the system is consistent.';
+  expect(formatReviewBlocks(steps)).toEqual([
+    { kind: 'paragraph', text: 'The method is:' },
+    { kind: 'bullets', items: [
+      'Write the augmented matrix [A | b] of the system and reduce it to row echelon form.',
+      'If a row becomes [0 0 ... 0 | c] with c not equal to 0, the system is inconsistent.',
+      'If no such row appears, the system is consistent.',
+    ] },
+  ]);
+  // Maths lines starting with "- " stay in the paragraph.
+  const maths = 'Solve (1 - lambda)[(2 - lambda)^2 + 1] = 0\n- lambda^3 + 5 lambda^2 - 9 lambda + 6 = 0\n- 2x^2 + 4x - 4 = 0';
+  expect(formatReviewBlocks(maths)).toEqual([{ kind: 'paragraph', text: maths }]);
+});
+
+test('question headings need a dash/colon and a short title; "Short 1 similarities" is not one', () => {
+  // No dash/colon after the number -> prose, not a heading or a list.
+  expect(formatReviewBlocks('Short 1 similarities qualitative or quantitative 2 dept of health 3 types of research')).toEqual([
+    { kind: 'paragraph', text: 'Short 1 similarities qualitative or quantitative 2 dept of health 3 types of research' },
+  ]);
+  // Two headings crammed on one line are not headings — they fall back to a
+  // list. (This shape does not recur in the stored reviews; the "Question"
+  // label of the second question stays at the end of the first item, and
+  // the first "Question" becomes a lone paragraph — verbatim, accepted.)
+  expect(listItems(formatReviewBlocks('Question 1: What is ideology? Question 2: What is the Lahore Resolution?'))).toEqual([
+    'What is ideology? Question',
+    'What is the Lahore Resolution?',
+  ]);
+  // "Q1: ..." is not a heading — the bare "Q" needs a space ("Q 1: ...")
+  // or a dash ("Q1 - ..."). A lone "Q1:" without a section label stays
+  // prose (round-1 rule: single markers need a label context); inside a
+  // labelled section it is a one-item list.
+  expect(formatReviewBlocks('Q1: Fill the comparison table.')).toEqual([
+    { kind: 'paragraph', text: 'Q1: Fill the comparison table.' },
+  ]);
+  expect(formatReviewBlocks('Long Questions: Q1: Fill the comparison table.')).toEqual([
+    { kind: 'section', title: 'Long Questions', blocks: [
+      { kind: 'list', start: 1, q: true, items: ['Fill the comparison table.'] },
+    ] },
+  ]);
+  expect(formatReviewBlocks('Q 1: Fill the comparison table.')).toEqual([
+    { kind: 'heading', text: 'Q 1: Fill the comparison table.' },
+  ]);
+  expect(formatReviewBlocks('Q1 - Fill the comparison table.')).toEqual([
+    { kind: 'heading', text: 'Q1 - Fill the comparison table.' },
+  ]);
+  // Real recurring shape: mid-line "Short Question 1. ... Long Question
+  // 1. ..." — two labelled lists, not headings and not one blob.
+  expect(formatReviewBlocks('Mcqs some from files. Short Question 1 Cerci 2 Physical transmission 3 Contact insecticide. Long Question 1 Artificial control of pest 2 Nervous system of insects 3 Types of head of insects.')).toEqual([
+    { kind: 'paragraph', text: 'Mcqs some from files.' },
+    { kind: 'paragraph', text: 'Short Question' },
+    { kind: 'list', start: 1, q: false, items: ['Cerci', 'Physical transmission', 'Contact insecticide.'] },
+    { kind: 'paragraph', text: 'Long Question' },
+    { kind: 'list', start: 1, q: false, items: ['Artificial control of pest', 'Nervous system of insects', 'Types of head of insects.'] },
+  ]);
+  // A heading title over 160 chars is not a heading.
+  const longTitle = 'Long 1 - ' + 'x'.repeat(161);
+  expect(formatReviewBlocks(longTitle)).toEqual([{ kind: 'paragraph', text: longTitle }]);
+  // Maths in parens never starts a list: "(1 - lambda)" is an expression.
+  expect(formatReviewBlocks('Expanding along the first row:\n(1 - lambda)[(2 - lambda)^2 + 1] = 0')).toEqual([
+    { kind: 'paragraph', text: 'Expanding along the first row:\n(1 - lambda)[(2 - lambda)^2 + 1] = 0' },
+  ]);
+});
