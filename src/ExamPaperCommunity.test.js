@@ -391,6 +391,64 @@ test('stopping a share queue closes the panel without opening more reviews', asy
   }
 });
 
+test('review cards show the review itself, with no repeated heading or redundant byline', async () => {
+  render(<ExamPaperCommunity user={null} subject="MGT611" term="midterm"/>);
+  expect(await screen.findByText('Previously shared MGT611 final exam review')).toBeInTheDocument();
+  // The same "Paper content & preparation advice" heading used to repeat on
+  // every card, and a "Shared by a student" byline repeated the reviewer
+  // already shown in the card meta — both are gone; the review text stays.
+  expect(screen.queryByText(/Paper content & preparation advice/)).not.toBeInTheDocument();
+  expect(screen.queryByText('Shared by a student')).not.toBeInTheDocument();
+  expect(screen.getByText('Previously published CS620 paper review')).toBeInTheDocument();
+});
+
+test('checking "Show reviews for all subjects" clears the typed course code', async () => {
+  render(<ExamPaperCommunity user={null} subject="MGT611" term="midterm"/>);
+  expect(await screen.findByText('Previously shared MGT611 final exam review')).toBeInTheDocument();
+  const controls = screen.getByRole('group', { name: 'Find paper reviews' });
+  const codeInput = within(controls).getByLabelText('Course code');
+  fireEvent.change(codeInput, { target: { value: 'MGT611' } });
+  expect(screen.queryByText('Previously published CS620 paper review')).not.toBeInTheDocument();
+  // Ticking "all subjects" must not leave a code in the field that the
+  // filter then ignores — the field is cleared with it.
+  fireEvent.click(within(controls).getByLabelText('Show reviews for all subjects'));
+  expect(codeInput.value).toBe('');
+  expect(screen.getByText('Previously published CS620 paper review')).toBeInTheDocument();
+});
+
+test('the about section is one short paragraph, not a wall of text', async () => {
+  render(<ExamPaperCommunity user={null} subject="MGT611" term="midterm"/>);
+  expect(await screen.findByText('Previously shared MGT611 final exam review')).toBeInTheDocument();
+  const seo = screen.getByLabelText('About VU paper reviews');
+  expect(within(seo).getByRole('heading', { name: 'Real VU Paper Reviews Shared by Students' })).toBeInTheDocument();
+  expect(within(seo).getAllByRole('paragraph')).toHaveLength(1);
+  expect(within(seo).getByText(/write your own in under two minutes/)).toBeInTheDocument();
+  expect(screen.queryByText(/Unlike generic past papers/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/This first-hand information is incredibly valuable/)).not.toBeInTheDocument();
+});
+
+test('loading shows placeholder review cards while reviews load', async () => {
+  render(<ExamPaperCommunity user={null} subject="MGT611" term="midterm"/>);
+  // Checked synchronously, before the mocked lists resolve.
+  expect(screen.getByText('Loading student reviews…')).toBeInTheDocument();
+  expect(document.querySelectorAll('.edx-paper-skeleton-card')).toHaveLength(3);
+  expect(await screen.findByText('Previously shared MGT611 final exam review')).toBeInTheDocument();
+  expect(document.querySelectorAll('.edx-paper-skeleton-card')).toHaveLength(0);
+});
+
+test('the WhatsApp group banner sits below the review list, not above it', async () => {
+  render(<ExamPaperCommunity user={null} subject="MGT611" term="midterm"/>);
+  expect(await screen.findByText('Previously shared MGT611 final exam review')).toBeInTheDocument();
+  const list = document.querySelector('.edx-paper-review-list');
+  const group = document.querySelector('.edx-paper-group');
+  expect(list).not.toBeNull();
+  expect(group).not.toBeNull();
+  // The banner must come after the list in document order, so the feed
+  // starts immediately and the join-group strip no longer pushes it down.
+  expect(list.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByRole('link', { name: /Join our WhatsApp group/ })).toBeInTheDocument();
+});
+
 test('a previous private submission is visible only to its signed-in author, and never public by default', async () => {
   const view = render(<ExamPaperCommunity user={{uid:'reader123'}} subject="MGT611" term="midterm"/>);
   expect(await screen.findByText('An older privately submitted paper review')).toBeInTheDocument();
