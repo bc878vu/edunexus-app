@@ -41,6 +41,9 @@ export function stripReviewLeadIns(value) {
 const SECTION_DEFS = [
   { pattern: /^mcqs?$/i, title: 'MCQs' },
   { pattern: /^subjective$/i, title: 'Subjective' },
+  // "Objectives." / "Objectives:" (plural) keeps its plural title; the
+  // singular "Objective" below still maps to "Objective".
+  { pattern: /^objectives$/i, title: 'Objectives' },
   { pattern: /^objective$/i, title: 'Objective' },
   { pattern: /^subjective\s+part$/i, title: 'Subjective' },
   { pattern: /^objective\s+part$/i, title: 'Objective' },
@@ -70,11 +73,30 @@ const canonicalTitle = (raw) => {
 // title (with an optional ":"). "MCQs: From Handouts & Files." is a header
 // with prose content; "the mcqs were easy" is not a header.
 function nextColonHeader(s) {
-  const re = /(MCQs?|Objective Part|Subjective Part|Objective|Subjective|Short\s+Questions?|Long\s+Questions?|Short\s+Qs?|Long\s+Qs?|Short|Long|S\/Q|L\/Q|S\.Qs?|L\.Q)\s*:/gi;
+  const re = /(MCQs?|Objective Part|Subjective Part|Objectives?|Subjective|Short\s+Questions?|Long\s+Questions?|Short\s+Qs?|Long\s+Qs?|Short|Long|S\/Q|L\/Q|S\.Qs?|L\.Q)\s*:/gi;
   for (const m of s.matchAll(re)) {
     const before = s.slice(0, m.index);
     if (m.index === 0 || /[.!?]["')\]\p{Extended_Pictographic}]?\s+$/u.test(before)) {
       return { index: m.index, end: m.index + m[0].length, title: canonicalTitle(m[1]) };
+    }
+  }
+  return null;
+}
+
+// A section label followed by a period, not a colon ("Objectives.
+// Mostly from handouts. ... Subjective. Mostly conceptual questions.
+// Q. ..."). The label must open a sentence — at the start of the text
+// or after a sentence terminator — and content must follow, so "the
+// objective was ..." (mid-sentence) and a trailing "MCQs." never match.
+function nextPeriodHeader(s) {
+  const re = /(Objectives?|Subjective|MCQs?)\s*\./gi;
+  for (const m of s.matchAll(re)) {
+    const before = s.slice(0, m.index);
+    if (m.index === 0 || /[.!?]["')\]\p{Extended_Pictographic}]?\s+$/u.test(before)) {
+      const after = s.slice(m.index + m[0].length);
+      if (/^\s*\S/.test(after)) {
+        return { index: m.index, end: m.index + m[0].length, title: canonicalTitle(m[1]) };
+      }
     }
   }
   return null;
@@ -106,13 +128,14 @@ function splitSections(text) {
     current = { title, text: '' };
   };
   for (const line of text.split('\n')) {
-    const bare = line.trim().match(/^(MCQs?|Objective Part|Subjective Part|Objective|Subjective|Short\s+Questions?|Long\s+Questions?|Short\s+Qs?|Long\s+Qs?|Short|Long|S\/Q|L\/Q|S\.Qs?|L\.Q|SQ|LQ)\s*:?\s*$/i);
+    const bare = line.trim().match(/^(MCQs?|Objective Part|Subjective Part|Objectives?|Subjective|Short\s+Questions?|Long\s+Questions?|Short\s+Qs?|Long\s+Qs?|Short|Long|S\/Q|L\/Q|S\.Qs?|L\.Q|SQ|LQ)\s*\.?\s*:?\s*$/i);
     if (bare) { startSection(canonicalTitle(bare[1])); continue; }
     let rest = line;
     for (;;) {
       const colon = nextColonHeader(rest);
       const sqLq = nextSqLqHeader(rest);
-      const h = colon && sqLq ? (colon.index <= sqLq.index ? colon : sqLq) : (colon || sqLq);
+      const period = nextPeriodHeader(rest);
+      const h = [colon, sqLq, period].filter(Boolean).sort((a, b) => a.index - b.index)[0];
       if (!h) { appendText(rest); break; }
       appendText(rest.slice(0, h.index));
       startSection(h.title);
@@ -124,8 +147,10 @@ function splitSections(text) {
 }
 
 // A numbered-item marker: "1.", "1)", "1 -", "1-", "1 :", "1 )", "Q1:",
-// "Q1." — or a bare "1 " but only when the next word starts with a capital
-// letter, so "2 brothers" or "10% or 1/10" never split. A bare "1:" needs
+// "Q1.", "Q 2" — or a bare "1 " but only when the next word starts with
+// a capital letter, so "2 brothers" or "10% or 1/10" never split. ("Q 2"
+// is the same question marker with a space; the "Q" prefix is the signal,
+// so its item may start lowercase — see findMarkers.) A bare "1:" needs
 // the item to start with a letter, quote or paren (see findMarkers), so
 // times like "9:30 AM" never become items. A marker must be preceded by
 // the start of the text, whitespace, or "(", so digits inside a larger
@@ -134,7 +159,7 @@ function splitSections(text) {
 // separator the next real marker ("2 Assalam") needs. The "1-" form
 // ("1- level order traversal 2- array ...") and the spaced "1 )" form
 // ("1 )backup types 2) actively ...") are the same typo variants.
-const MARKER_RE = /(^|[\s(])(Q\.?)?(\d{1,2})([.):]|-\s+|\s+[.):]|\s+-\s+|\s+)(?=\s*[A-Za-z"'(0-9])/g;
+const MARKER_RE = /(^|[\s(])(Q\.?\s*)?(\d{1,2})([.):]|-\s+|\s+[.):]|\s+-\s+|\s+)(?=\s*[A-Za-z"'(0-9])/g;
 
 function findMarkers(chunk) {
   const found = [];
@@ -157,16 +182,28 @@ function findMarkers(chunk) {
     // separator, or "7 bits( base 10 )notation represents" would lose its
     // "10" to a phantom marker and split the list.
     if (/^\s+[.):]$/.test(sep) && Number(m[3]) >= 10) continue;
-    if (/^\s+$/.test(sep) && !/^[A-Z]/.test(after)) continue;
+    // A bare separator after a Q marker ("Q 2 call by reference ...") is
+    // still a list item: the "Q" prefix is the signal, so the item may
+    // start lowercase. A bare numbered marker still needs a capital.
+    if (/^\s+$/.test(sep) && !q && !/^[A-Z]/.test(after)) continue;
     if (/^[0-9]/.test(after)) {
       // The item text starts with a number ("6)4 kilobytes", "8)1/2
       // fractional"): allow it only for ")" / ":" / "-" separators and
       // only when the number is followed by a space, "/" or the end —
-      // so a decimal ("3.5") never becomes a marker. A parenthesised
-      // number ("(6) 2 ...") is content, never a marker.
+      // so a decimal ("3.5") never becomes a marker. A "." separator
+      // also allows it when the number is a count followed by a space
+      // and a word ("1. 2 features of primary affixes", "3. 5 C likhne
+      // the") — a decimal has no space after its digit, so it still
+      // never qualifies. A parenthesised number ("(6) 2 ...") is
+      // content, never a marker.
       if (m[1] === '(') continue;
-      if (![')', ':', '-'].includes(sep.trim())) continue;
-      if (!/^\d+(?:[\s/]|$)/.test(rest.replace(/^\s+/, ''))) continue;
+      const restTrim = rest.replace(/^\s+/, '');
+      if (sep.trim() === '.') {
+        if (!/^\d+\s+[A-Za-z]/.test(restTrim)) continue;
+      } else {
+        if (![')', ':', '-'].includes(sep.trim())) continue;
+        if (!/^\d+(?:[\s/]|$)/.test(restTrim)) continue;
+      }
     }
     // A parenthesised marker "(1) Memorandum" starts at the "(" itself,
     // so the "(" does not dangle at the end of the preceding paragraph or
@@ -213,6 +250,9 @@ function validRunStart(chunk, marker) {
 // item is a list there too (allowSingle).
 function findListRuns(markers, chunk, allowSingle) {
   const runs = [];
+  // Weak bare markers dropped while a run was in progress (see below) —
+  // splitNumberedLists must not let one cut the last item short.
+  const dropped = new Set();
   let run = [];
   const flush = () => {
     // A run of 3+ parenthesised markers "(1) ... (2) ... (3) ..." is a
@@ -220,25 +260,99 @@ function findListRuns(markers, chunk, allowSingle) {
     // Memorandum ...") with no terminator or colon before it. Two alone
     // are not enough — "(1) + (2) = 3" is maths, not a list.
     const parenRun = run.length >= 3 && run[0].paren;
-    if (run.length >= 2 && (validRunStart(chunk, run[0]) || parenRun)) runs.push(run);
+    // A run of 3+ consecutive markers is a list even when it starts
+    // mid-sentence ("Ppr bht asan thaa 1.Bionic ... 2.Primary ...
+    // 3. Convert ...", "CS605 Midterm Paper Review 1. Software
+    // Development Loop ... 2. Problem Identification ..."), and a Q-run
+    // of 2+ is a list too ("... jo list ma ha Q1: ... Q2: ... Q3: ...").
+    // The marker-level guards (capital after a bare separator, digit-item
+    // guard, "N:" time/year guard) already keep prose numbers out, so the
+    // sentence-terminator requirement is not needed for these runs. A
+    // 2-item numbered run still needs a valid start, so a 2-item run
+    // after prose stays prose (round 3).
+    const midSentenceRun = run.length >= 3 || (run.length >= 2 && run[0].q);
+    if (run.length >= 2 && (validRunStart(chunk, run[0]) || parenRun || midSentenceRun)) runs.push(run);
     else if (allowSingle && run.length === 1 && validRunStart(chunk, run[0])) runs.push(run);
     run = [];
   };
   for (const c of markers) {
     const last = run[run.length - 1];
     if (last && c.q === last.q && c.num === last.num + 1) run.push(c);
-    else { flush(); run = [c]; }
+    else {
+      // A weak bare marker ("Volume of box 1 Volume ...", "3. 5 C ...")
+      // inside another run is a number reference, not a list item — drop
+      // it instead of letting it break the run ("Long Q1: ... Q2: ..."
+      // must not be split by the "1" in "box 1"). But a weak marker
+      // after a label word or a colon/dash ("Long Question 1 ...")
+      // starts a new list — keep it.
+      const beforeMarker = chunk.slice(0, c.pos);
+      const newListStart = /[:–—]\s+$/.test(beforeMarker)
+        || /\b(short|long|mcqs?|subjective|objective|questions?)\s+$/i.test(beforeMarker);
+      if (run.length && !c.q && /^\s+$/.test(c.sep) && !newListStart) { dropped.add(c.pos); continue; }
+      flush(); run = [c];
+    }
   }
   flush();
-  return runs;
+  return { runs, dropped };
 }
 
 const collapseWhitespace = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 
+// A run of bare "Q." markers ("Q. List the four types of individual
+// rational decision making model. Q. Characteristics of structured
+// decision-making. Q. A parcel company ... Q. A company has many
+// departments ...") is a numbered list of questions. A single "Q." alone
+// is not a list, and a "Q." that does not open a sentence (after a comma,
+// or "Q. 5" as a reference) never starts one — the first marker needs a
+// text/line start, a sentence terminator, or a colon/dash before it. The
+// items render as "Q1: ..." in the share text and as a numbered list on
+// the card, like "Q1:" markers. Returns null when there is no Q-run.
+const BARE_Q_RE = /(^|[\s(])Q\.\s+(?=[A-Za-z"'(])/g;
+
+function splitQItems(chunk) {
+  const markers = [];
+  for (const m of chunk.matchAll(BARE_Q_RE)) {
+    markers.push({ pos: m.index + m[1].length, end: m.index + m[0].length });
+  }
+  if (markers.length < 2) return null;
+  const first = markers[0];
+  const before = chunk.slice(0, first.pos);
+  const validStart = /(^|\n)\s*$/.test(before)
+    || /[.!?]["')\]]?\s+$/.test(before)
+    || /[:–—]\s+$/.test(before);
+  if (!validStart) return null;
+  const blocks = [];
+  const proseBefore = chunk.slice(0, first.pos).trim();
+  if (proseBefore) blocks.push(...splitNumberedLists(proseBefore));
+  const last = markers[markers.length - 1];
+  // The last item ends at a blank line or a trailing Tip:/Note: label,
+  // like the last numbered item — trailing prose is not swallowed.
+  let cutEnd = chunk.length;
+  const restAfterLast = chunk.slice(last.end);
+  const blank = restAfterLast.search(/\n\s*\n/);
+  if (blank !== -1) cutEnd = last.end + blank;
+  const label = restAfterLast.match(/([.!?]["')\]]?\s+)(Tip|Note|Important|Remember)\s*:/);
+  if (label) {
+    const labelPos = last.end + label.index + label[1].length;
+    if (labelPos > last.end && labelPos < cutEnd) cutEnd = labelPos;
+  }
+  const items = markers.map((mk, i) => {
+    const end = i + 1 < markers.length ? markers[i + 1].pos : cutEnd;
+    return collapseWhitespace(chunk.slice(mk.end, end));
+  });
+  blocks.push({ kind: 'list', start: 1, q: true, items });
+  const tail = chunk.slice(cutEnd).trim();
+  if (tail) blocks.push(...splitNumberedLists(tail));
+  return blocks;
+}
+
 function splitNumberedLists(chunk, allowSingle = false) {
   const markers = findMarkers(chunk);
-  const runs = findListRuns(markers, chunk, allowSingle);
+  const { runs, dropped } = findListRuns(markers, chunk, allowSingle);
   if (!runs.length) {
+    // No numbered run — a run of bare "Q." items is a list too.
+    const qBlocks = splitQItems(chunk);
+    if (qBlocks) return qBlocks;
     const text = chunk.trim();
     return text ? [{ kind: 'paragraph', text }] : [];
   }
@@ -265,8 +379,9 @@ function splitNumberedLists(chunk, allowSingle = false) {
     const lastMarker = run[run.length - 1];
     // The last item ends at the next candidate marker, a blank line, or
     // the chunk end — a trailing "4. Fourth" after a 1, 2 run must not be
-    // swallowed into item 2.
-    const nextIdx = markers.findIndex(m => m.pos > lastMarker.pos);
+    // swallowed into item 2. A dropped weak marker ("box 1", "5 C") is
+    // not a candidate: it is content inside the last item.
+    const nextIdx = markers.findIndex(m => m.pos > lastMarker.pos && !dropped.has(m.pos));
     const nextPos = nextIdx === -1 ? chunk.length : markers[nextIdx].pos;
     const restAfterLast = chunk.slice(lastMarker.end);
     const blank = restAfterLast.search(/\n\s*\n/);
@@ -543,7 +658,7 @@ function blockToText(block) {
 
 // Titles that are section labels (printed with a trailing colon in the
 // share text). Any other section title is an appendix line printed as-is.
-const SECTION_LABEL_TITLES = new Set(['MCQs', 'Subjective', 'Objective', 'Short Questions', 'Long Questions']);
+const SECTION_LABEL_TITLES = new Set(['MCQs', 'Subjective', 'Objective', 'Objectives', 'Short Questions', 'Long Questions']);
 
 // Plain-text form: same words, one numbered item per line, labelled
 // sections. Used for the WhatsApp share / copy text.

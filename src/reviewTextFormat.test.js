@@ -595,3 +595,165 @@ test('question headings need a dash/colon and a short title; "Short 1 similariti
     { kind: 'paragraph', text: 'Expanding along the first row:\n(1 - lambda)[(2 - lambda)^2 + 1] = 0' },
   ]);
 });
+
+// ---------------------------------------------------------------------------
+// Round 4 (2026-12-07): R158 (CS507) — period section labels ("Objectives."
+// / "Subjective.") and bare "Q." items — plus the mid-sentence runs found
+// by the final audit of all 226 stored reviews (R65, R87, R123, R129,
+// R163, R178, R187). Exact stored texts, display only. Final audit:
+// 118 signalled texts, 117 render structured; the one left as prose is
+// R81 (held June 2026 review, "S.Q 1." dotted without a colon — a single
+// occurrence) and R206 ("1 short ... 2 short ..." — bare numbers followed
+// by the lowercase section word, no marker).
+// ---------------------------------------------------------------------------
+
+const R158 = 'Objectives. Mostly from handouts. 1 or 2 conceptual agy the. Subjective. Mostly conceptual questions. Q. List the four types of individual rational decision making model. Q. Characteristics of structured decision-making. Scenario wale questions sahi yad nahi but kuch ase the Q. A parcel company only counts its delivered parcel and does not care about its customer complains and order delays. what more variables are be looked into? Q. A company has many departments like sales, finance etc which were located in different places and used to communicate through mails then they started communicating digitally using emails and other resources etc';
+
+// Word check for R158: section labels print with a colon in the share
+// text ("Objectives:", "Subjective:") and bare "Q." items print as
+// "Q1:" — strip those on the formatted side, the period labels and "Q."
+// markers on the raw side.
+const wordsOfFormattedR158 = (text) => text.split('\n')
+  .filter((l) => !/^(Objectives?|Subjective):$/.test(l.trim()))
+  .map((l) => l.replace(/^(?:Q\d+:|\d+[.):]|•)\s*/, ''))
+  .join(' ').replace(/\s+/g, ' ').trim();
+const wordsOfRawR158 = (raw) => raw
+  .replace(/Objectives?\./gi, ' ')
+  .replace(/Subjective\./gi, ' ')
+  .replace(/(?:^|(?<=\s))Q\.\s*/g, ' ')
+  .replace(/\s+/g, ' ').trim();
+
+test('R158: period labels become Objectives/Subjective sections, bare "Q." items become a Q-list', () => {
+  const blocks = formatReviewBlocks(R158);
+  expect(blocks).toEqual([
+    { kind: 'section', title: 'Objectives', blocks: [
+      { kind: 'paragraph', text: 'Mostly from handouts. 1 or 2 conceptual agy the.' },
+    ] },
+    { kind: 'section', title: 'Subjective', blocks: [
+      { kind: 'paragraph', text: 'Mostly conceptual questions.' },
+      { kind: 'list', start: 1, q: true, items: [
+        'List the four types of individual rational decision making model.',
+        'Characteristics of structured decision-making. Scenario wale questions sahi yad nahi but kuch ase the',
+        'A parcel company only counts its delivered parcel and does not care about its customer complains and order delays. what more variables are be looked into?',
+        'A company has many departments like sales, finance etc which were located in different places and used to communicate through mails then they started communicating digitally using emails and other resources etc',
+      ] },
+    ] },
+  ]);
+  const text = formatReviewText(R158);
+  expect(text).toContain('Objectives:\nMostly from handouts. 1 or 2 conceptual agy the.');
+  expect(text).toContain('Subjective:\nMostly conceptual questions.\nQ1: List the four types of individual rational decision making model.\nQ2: Characteristics of structured decision-making. Scenario wale questions sahi yad nahi but kuch ase the\nQ3: A parcel company only counts its delivered parcel and does not care about its customer complains and order delays. what more variables are be looked into?\nQ4: A company has many departments like sales, finance etc which were located in different places and used to communicate through mails then they started communicating digitally using emails and other resources etc');
+  expect(wordsOfFormattedR158(text)).toBe(wordsOfRawR158(R158));
+});
+
+test('period section labels: "Objectives." / "Subjective." / "MCQs." open sections, prose mentions do not', () => {
+  expect(formatReviewBlocks('Objectives. Mostly from handouts. Subjective. Mostly conceptual questions.')).toEqual([
+    { kind: 'section', title: 'Objectives', blocks: [{ kind: 'paragraph', text: 'Mostly from handouts.' }] },
+    { kind: 'section', title: 'Subjective', blocks: [{ kind: 'paragraph', text: 'Mostly conceptual questions.' }] },
+  ]);
+  // "Objective:" (colon, singular) still titles "Objective"; "Objectives:" keeps the plural.
+  expect(formatReviewBlocks('Objective: From handouts.')[0].title).toBe('Objective');
+  expect(formatReviewBlocks('Objectives: From handouts.')[0].title).toBe('Objectives');
+  // A bare line "Objectives." is a section too.
+  expect(formatReviewBlocks('Objectives.\nMostly from handouts.')[0].title).toBe('Objectives');
+  // Mid-sentence "the objective was ..." is prose, not a section.
+  expect(formatReviewBlocks('The objective was to learn. Mostly conceptual.')).toEqual([
+    { kind: 'paragraph', text: 'The objective was to learn. Mostly conceptual.' },
+  ]);
+  // "Objective sare ..." (no period) is prose; a trailing "MCQs." with no content after it is prose.
+  expect(formatReviewBlocks('Objective sare ki sare handouts se hi thi.')).toEqual([
+    { kind: 'paragraph', text: 'Objective sare ki sare handouts se hi thi.' },
+  ]);
+  expect(formatReviewBlocks('Paper was easy. MCQs.')).toEqual([
+    { kind: 'paragraph', text: 'Paper was easy. MCQs.' },
+  ]);
+});
+
+test('bare "Q." markers form a list; a single "Q." or one after a comma stays prose', () => {
+  expect(formatReviewBlocks('Subjective. Q. First question. Q. Second question.')).toEqual([
+    { kind: 'section', title: 'Subjective', blocks: [
+      { kind: 'list', start: 1, q: true, items: ['First question.', 'Second question.'] },
+    ] },
+  ]);
+  // A single "Q." alone is prose.
+  expect(formatReviewBlocks('Q. What is the capital of France?')).toEqual([
+    { kind: 'paragraph', text: 'Q. What is the capital of France?' },
+  ]);
+  // "Q." after a comma does not start a list.
+  expect(formatReviewBlocks('The questions, Q. First one Q. Second one, were easy.')).toEqual([
+    { kind: 'paragraph', text: 'The questions, Q. First one Q. Second one, were easy.' },
+  ]);
+  // A trailing Tip after the last Q item is a closing paragraph.
+  expect(formatReviewBlocks('Q. First question. Q. Second question. Tip: Prepare from the file.')).toEqual([
+    { kind: 'list', start: 1, q: true, items: ['First question.', 'Second question.'] },
+    { kind: 'paragraph', text: 'Tip: Prepare from the file.' },
+  ]);
+});
+
+test('numbered and Q runs starting mid-sentence split when the run is long enough', () => {
+  // R123: 8-item run after a title phrase, no terminator before "1.".
+  expect(listItems(formatReviewBlocks('CS605 Midterm Paper Review 1. Software Development Loop 2. Problem Identification 3. Solution phases 4. CMM levels'))).toEqual([
+    'Software Development Loop', 'Problem Identification', 'Solution phases', 'CMM levels',
+  ]);
+  // R178: 5-item run after prose, "1." with no space after the dot.
+  expect(listItems(formatReviewBlocks("Ppr bht asan thaa 1.Bionic ki abbreviation 2.Primary task of operating system 3. Convert 11000100 into 2's compliment 4. Define cluster computer. 5. ASCII code represent only ...... Characters"))).toEqual([
+    'Bionic ki abbreviation', 'Primary task of operating system', "Convert 11000100 into 2's compliment", 'Define cluster computer.', 'ASCII code represent only ...... Characters',
+  ]);
+  // R129: Q-run after "jo list ma ha" (no terminator).
+  expect(listItems(formatReviewBlocks('jo list ma ha Q1: First Q2: Second Q3: Third'))).toEqual(['First', 'Second', 'Third']);
+  // R163: "1. 2 features ..." — the first item starts with a count, so
+  // all four items split (round 3 left this as prose).
+  expect(listItems(formatReviewBlocks("Subjective part also very easy 1. 2 features of primary affixes 2. Who do children overextended the word 3. Prefix bnany thy word diya howa tha 're' 4. Compound word ki categories thi Overall paper so easy"))).toEqual([
+    '2 features of primary affixes', 'Who do children overextended the word', "Prefix bnany thy word diya howa tha 're'", 'Compound word ki categories thi Overall paper so easy',
+  ]);
+  // R206 stays prose: "1 short" is a bare number followed by the
+  // lowercase section word, not a marker.
+  expect(formatReviewBlocks('Subjective part easy thaa 1 short Mai function table of half adder 2 short k map 3 short binary dii hui thii hexadecimal Mai convert krna thaa.')).toEqual([
+    { kind: 'paragraph', text: 'Subjective part easy thaa 1 short Mai function table of half adder 2 short k map 3 short binary dii hui thii hexadecimal Mai convert krna thaa.' },
+  ]);
+});
+
+test('"Q 2" (space after Q) joins a Q-run, and a bare number reference never breaks it', () => {
+  // R87: "Q 2" / "Q 3" are the same markers as "Q2:" / "Q3:".
+  expect(formatReviewBlocks('Short Qs Q1: If we want to delete a lead node Q 2 call by reference program ki output likhni thi Q 3 Array using linked list')).toEqual([
+    { kind: 'paragraph', text: 'Short Qs' },
+    { kind: 'list', start: 1, q: true, items: [
+      'If we want to delete a lead node',
+      'call by reference program ki output likhni thi',
+      'Array using linked list',
+    ] },
+  ]);
+  // R187: the "1" in "Volume of box 1" is a number reference, not an
+  // item — the Long Q1/Q2/Q3 run stays whole.
+  expect(formatReviewBlocks('Long Q1: Output (length*height*width Volume of box 1 Volume of box 2 Is thara k program tha) Q2: identify Attributes and Functions Q3: Draw Fish Diagram')).toEqual([
+    { kind: 'paragraph', text: 'Long' },
+    { kind: 'list', start: 1, q: true, items: [
+      'Output (length*height*width Volume of box 1 Volume of box 2 Is thara k program tha)',
+      'identify Attributes and Functions',
+      'Draw Fish Diagram',
+    ] },
+  ]);
+});
+
+test('a weak bare marker after a label word ("Long Question 1 ...") starts a new list', () => {
+  // Back-to-back bare lists: the second list's "1" is a new list start,
+  // not a number reference to drop.
+  expect(formatReviewBlocks('Mcqs some from files. Short Question 1 Cerci 2 Physical transmission 3 Contact insecticide. Long Question 1 Artificial control of pest 2 Nervous system of insects 3 Types of head of insects.')).toEqual([
+    { kind: 'paragraph', text: 'Mcqs some from files.' },
+    { kind: 'paragraph', text: 'Short Question' },
+    { kind: 'list', start: 1, q: false, items: ['Cerci', 'Physical transmission', 'Contact insecticide.'] },
+    { kind: 'paragraph', text: 'Long Question' },
+    { kind: 'list', start: 1, q: false, items: ['Artificial control of pest', 'Nervous system of insects', 'Types of head of insects.'] },
+  ]);
+});
+
+test('a "." item may start with a count ("3. 5 C"), but a decimal never splits', () => {
+  expect(listItems(formatReviewBlocks('Subjective mein 1. Fill in the blanks 2. Persuade or informative speaking 3. 5 C likhne the'))).toEqual([
+    'Fill in the blanks', 'Persuade or informative speaking', '5 C likhne the',
+  ]);
+  expect(formatReviewBlocks('The value was 3.5 and 2.75 percent.')).toEqual([
+    { kind: 'paragraph', text: 'The value was 3.5 and 2.75 percent.' },
+  ]);
+  expect(formatReviewBlocks('Paper started at 1: 2026 results were out.')).toEqual([
+    { kind: 'paragraph', text: 'Paper started at 1: 2026 results were out.' },
+  ]);
+});

@@ -749,3 +749,29 @@ For a linear differential equation with constant coefficients, the annihilator o
   expect(text).toContain('Join our WhatsApp Channel: https://whatsapp.com/channel/0029VbCDeqjG3R3aB64KIz45');
   expect(text).toContain('Join our WhatsApp Group: https://chat.whatsapp.com/FqHhC0eSiD44IC0tLUMGPM?s=cl&p=a&iam=2');
 });
+
+test('R158 renders Objectives/Subjective sections and bare "Q." items as a numbered list', async () => {
+  // R158 (CS507, Anonymous, 9:30 AM, 07-12-2026): period section labels
+  // and "Q." questions. Before the round-4 fix the card was one blob.
+  const r158 = 'Objectives. Mostly from handouts. 1 or 2 conceptual agy the. Subjective. Mostly conceptual questions. Q. List the four types of individual rational decision making model. Q. Characteristics of structured decision-making. Scenario wale questions sahi yad nahi but kuch ase the Q. A parcel company only counts its delivered parcel and does not care about its customer complains and order delays. what more variables are be looked into? Q. A company has many departments like sales, finance etc which were located in different places and used to communicate through mails then they started communicating digitally using emails and other resources etc';
+  listCommunityReviews.mockResolvedValue([posted('r158', 'CS507', 'midterm', r158)]);
+  listLegacyReviews.mockResolvedValue([]);
+  render(<ExamPaperCommunity user={null} subject="CS507" term="midterm"/>);
+  expect(await screen.findByText('Mostly from handouts. 1 or 2 conceptual agy the.')).toBeInTheDocument();
+  expect(screen.getByText('Objectives')).toBeInTheDocument();
+  expect(screen.getByText('Subjective')).toBeInTheDocument();
+  const items = document.querySelectorAll('.edx-paper-list li');
+  expect(items).toHaveLength(4);
+  expect(items[0].textContent).toBe('List the four types of individual rational decision making model.');
+  expect(items[1].textContent).toBe('Characteristics of structured decision-making. Scenario wale questions sahi yad nahi but kuch ase the');
+  expect(items[2].textContent).toBe('A parcel company only counts its delivered parcel and does not care about its customer complains and order delays. what more variables are be looked into?');
+  expect(items[3].textContent).toBe('A company has many departments like sales, finance etc which were located in different places and used to communicate through mails then they started communicating digitally using emails and other resources etc');
+  expect(document.querySelector('.edx-paper-content').textContent).not.toContain('Objectives. Mostly');
+  // The share carries the same formatted text (sections + Q-list).
+  const share = screen.getAllByRole('link', { name: /Share on WhatsApp/ })[0];
+  const text = new URL(share.getAttribute('href')).searchParams.get('text');
+  expect(text).toContain('Objectives:\nMostly from handouts. 1 or 2 conceptual agy the.');
+  expect(text).toContain('Subjective:\nMostly conceptual questions.\nQ1: List the four types of individual rational decision making model.\nQ2: Characteristics of structured decision-making. Scenario wale questions sahi yad nahi but kuch ase the\nQ3: A parcel company only counts its delivered parcel and does not care about its customer complains and order delays. what more variables are be looked into?\nQ4: A company has many departments like sales, finance etc which were located in different places and used to communicate through mails then they started communicating digitally using emails and other resources etc');
+  expect(text).toContain('Join our WhatsApp Channel: https://whatsapp.com/channel/0029VbCDeqjG3R3aB64KIz45');
+  expect(text).toContain('Join our WhatsApp Group: https://chat.whatsapp.com/FqHhC0eSiD44IC0tLUMGPM?s=cl&p=a&iam=2');
+});
