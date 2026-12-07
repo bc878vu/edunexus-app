@@ -4,9 +4,10 @@ import { CalendarDays, CheckCircle2, ClipboardCopy, Clock3, ExternalLink, FileTe
 import { db, auth } from './firebase-client';
 import { signInAnonymously } from 'firebase/auth';
 import { submitCommunityReview, listCommunityReviews, listLegacyReviews, countCommunityReviews, countLegacyReviews } from './db/examReviews';
-import { examReviewText, formatExamDate, formatExamTime, safePaperUrl, whatsAppReviewUrl, shortReviewCode, EDUNEXUS_WHATSAPP_GROUP } from './examReviewFormat';
+import { examReviewText, formatExamDate, formatExamTime, safePaperUrl, whatsAppReviewUrl, shortReviewCode, EDUNEXUS_WHATSAPP_CHANNEL, EDUNEXUS_WHATSAPP_GROUP_INVITE } from './examReviewFormat';
 import NotFoundHelp from './NotFoundHelp';
 import RichContent from './RichContent';
+import PaperReviewsSkeleton from './ExamPaperSkeleton';
 import './exam-paper-community.css';
 
 const REVIEW_WORD_LIMIT = 10000;
@@ -157,7 +158,19 @@ function ReviewSubmission({ user, subject, term, reuseDraft, onPublished }) {
   </section>;
 }
 
-// Render user text as React text nodes, preserving whitespace and linking only safe URLs.
+// Old legacy reviews were stored with lead-in lines ("Paper Content:",
+ // "Topics:CS401") at the top of the summary. Strip those leading lines
+ // for DISPLAY only — the stored text and the share/copy text are untouched.
+ const REVIEW_LEAD_IN = [/^\s*paper content:?\s*$/i, /^\s*topics:\s*\S.*$/i];
+ export function stripReviewLeadIns(value) {
+   const lines = String(value || '').split('\n');
+   let start = 0;
+   while (start < lines.length && (REVIEW_LEAD_IN.some(re => re.test(lines[start])) || !lines[start].trim())) start++;
+   const stripped = lines.slice(start).join('\n').trim();
+   return stripped || String(value || '');
+ }
+
+ // Render user text as React text nodes, preserving whitespace and linking only safe URLs.
 const reviewUrlPattern = /https?:\/\/[^\s<>"']+/gi;
 function renderReviewContent(value) {
   // Multiline code needs one continuous block to preserve its original indentation.
@@ -184,6 +197,7 @@ function ReviewCard({ review, user, highlight }) {
   const cardRef = useRef(null);
   useEffect(() => { if (highlight && cardRef.current) { try { cardRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {} } }, [highlight]);
   const text = useMemo(() => examReviewText(review), [review]);
+  const displaySummary = useMemo(() => stripReviewLeadIns(review.summary), [review.summary]);
   const shareLink = useMemo(() => whatsAppReviewUrl(review), [review]);
   const copy = async () => {
     try {
@@ -211,7 +225,7 @@ function ReviewCard({ review, user, highlight }) {
   return <article ref={cardRef} id={'edx-review-' + review.id} className="edx-paper-card" style={highlight ? { outline: '3px solid #6366f1', outlineOffset: '2px' } : undefined}>
     <div className="edx-paper-card-head"><div className="edx-paper-course"><GraduationCap size={18} /><strong>{safe(review.subject, 12)}</strong><span>{review.term === 'midterm' ? 'Midterm' : 'Finalterm'}{review.semester ? ' · ' + safe(review.semester, 20) : ''}</span></div><span className="edx-paper-chip">{legacy ? 'Previous paper' : 'Shared experience'}</span>{highlight && <span className="edx-paper-chip">🔗 Linked review</span>}</div>
     <div className="edx-paper-card-meta"><span><CalendarDays size={15} /> {formatExamDate(review.examDate)}</span>{review.examTime && <span><Clock3 size={15} /> {formatExamTime(review.examTime)}</span>}<span><Users size={15} /> {safe(review.sharedBy, 60) || 'Student'}</span><span className="edx-paper-difficulty">{safe(review.difficulty, 20) || 'Unrated'}</span></div>
-    <div className="edx-paper-content">{review.topics && <p className="edx-paper-topics">Topics: {safe(review.topics, 400)}</p>}<p>{renderReviewContent(review.summary)}</p>{paperUrl && <a className="edx-paper-file-link" href={paperUrl} target="_blank" rel="noopener noreferrer"><FileText size={16}/> View shared paper ({safe(review.paperName,95) || 'PDF or image'}) <ExternalLink size={14}/></a>}</div>
+    <div className="edx-paper-content">{review.topics && <p className="edx-paper-topics">Topics: {safe(review.topics, 400)}</p>}<p>{renderReviewContent(displaySummary)}</p>{paperUrl && <a className="edx-paper-file-link" href={paperUrl} target="_blank" rel="noopener noreferrer"><FileText size={16}/> View shared paper ({safe(review.paperName,95) || 'PDF or image'}) <ExternalLink size={14}/></a>}</div>
     <div className="edx-paper-card-bottom"><div className="edx-paper-card-actions"><button type="button" onClick={copy} className="edx-paper-copy"><ClipboardCopy size={16} /> Copy</button><a href={shareLink} target="_blank" rel="noopener noreferrer" className="edx-paper-whatsapp"><Share2 size={16} /> Share on WhatsApp</a></div></div>
     <div className="edx-paper-card-secondary"><button type="button" onClick={report} disabled={working}><ShieldAlert size={14} /> Report</button></div>
     {notice && <p className="edx-paper-notice" role="status">{notice}</p>}
@@ -500,12 +514,12 @@ export default function ExamPaperCommunity({ user, subject, term, onPublished, h
           <p><a href={whatsAppReviewUrl(shareList[shareIndex])} target="_blank" rel="noopener noreferrer">WhatsApp na khula ho to is review ko dobara kholein</a></p>
         </>}
       </section>}
-      {loading && <div className="edx-paper-skeleton" role="status"><span>Loading student reviews…</span>{[0, 1, 2].map(i => <div key={i} className="edx-paper-skeleton-card" aria-hidden="true"><span className="edx-paper-skeleton-line edx-paper-skeleton-line--title" /><span className="edx-paper-skeleton-line" /><span className="edx-paper-skeleton-line edx-paper-skeleton-line--short" /></div>)}</div>}
+      {loading && <PaperReviewsSkeleton/>}
       {errors.map(error => <div key={error.key} className="edx-paper-alert" role="alert">{error.message} <button type="button" onClick={()=>setReloadKey(n=>n+1)}>Retry</button></div>)}
       {!loading && !reviews.length && !errors.length && <div className="edx-paper-empty"><MessageCircle size={28}/><h3>{allSubjects?'No published paper reviews yet':'No reviews match these filters'}</h3><p>{allSubjects?'If you shared a review earlier, check Your earlier submissions above.':'Try All subjects, All exam types, or another keyword.'}</p><NotFoundHelp /></div>}
       {resolvedHighlightId && !loading && !highlighted && <div className="edx-paper-alert" role="alert">This shared review could not be found — it may have been removed. Showing all reviews below. <NotFoundHelp compact /></div>}
       <div className="edx-paper-review-list">{reviews.map(review=><ReviewCard key={review.collectionName+':'+review.id} review={review} user={user} highlight={resolvedHighlightId ? String(review.id) === String(resolvedHighlightId) : false}/>)}</div>
-      <div className="edx-paper-group"><MessageCircle size={19}/><p>Follow EduNexus for more paper discussions and updates.</p><a href={EDUNEXUS_WHATSAPP_GROUP} target="_blank" rel="noopener noreferrer">Join our WhatsApp group <ExternalLink size={15}/></a></div>
+      <div className="edx-paper-join"><div className="edx-paper-join-head"><MessageCircle size={19}/><strong>Join us WhatsApp</strong></div><p>Follow EduNexus for more paper discussions and updates.</p><div className="edx-paper-join-actions"><a href={EDUNEXUS_WHATSAPP_CHANNEL} target="_blank" rel="noopener noreferrer">Join Channel <ExternalLink size={15}/></a><a href={EDUNEXUS_WHATSAPP_GROUP_INVITE} target="_blank" rel="noopener noreferrer">Join Group <ExternalLink size={15}/></a></div></div>
       <section className="edx-paper-seo" aria-label="About VU paper reviews"><h2>Real VU Paper Reviews Shared by Students</h2><div className="edx-paper-seo-text"><p>EduNexus Paper Reviews is where Virtual University students share real midterm and final term experiences — which topics appeared, how difficult the paper was, and what to revise. Browse by subject code, exam type or semester, then copy or share any review on WhatsApp — or write your own in under two minutes to help fellow VU students prepare.</p></div></section>
       <p className="edx-paper-disclaimer">Only share material you are allowed to discuss. Reviews containing spam or private exam material may be removed.</p>
     </section>

@@ -2,7 +2,8 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react';
 import { readFileSync } from 'fs';
 import path from 'path';
-import ExamPaperCommunity from './ExamPaperCommunity';
+import ExamPaperCommunity, { stripReviewLeadIns } from './ExamPaperCommunity';
+import PaperReviewsSkeleton from './ExamPaperSkeleton';
 import { examReviewText, whatsAppReviewUrl } from './examReviewFormat';
 import { collection, onSnapshot, query } from 'firebase/firestore';
 import {
@@ -436,17 +437,54 @@ test('loading shows placeholder review cards while reviews load', async () => {
   expect(document.querySelectorAll('.edx-paper-skeleton-card')).toHaveLength(0);
 });
 
-test('the WhatsApp group banner sits below the review list, not above it', async () => {
+test('the Join us WhatsApp block sits below the review list, with channel and group links', async () => {
   render(<ExamPaperCommunity user={null} subject="MGT611" term="midterm"/>);
   expect(await screen.findByText('Previously shared MGT611 final exam review')).toBeInTheDocument();
   const list = document.querySelector('.edx-paper-review-list');
-  const group = document.querySelector('.edx-paper-group');
+  const group = document.querySelector('.edx-paper-join');
   expect(list).not.toBeNull();
   expect(group).not.toBeNull();
   // The banner must come after the list in document order, so the feed
   // starts immediately and the join-group strip no longer pushes it down.
   expect(list.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(screen.getByRole('link', { name: /Join our WhatsApp group/ })).toBeInTheDocument();
+  expect(screen.getByText('Join us WhatsApp')).toBeInTheDocument();
+  const channel = screen.getByRole('link', { name: /Join Channel/ });
+  const groupLink = screen.getByRole('link', { name: /Join Group/ });
+  expect(channel).toHaveAttribute('href', 'https://whatsapp.com/channel/0029VbCDeqjG3R3aB64KIz45');
+  expect(groupLink).toHaveAttribute('href', 'https://chat.whatsapp.com/FqHhC0eSiD44IC0tLUMGPM?s=cl&p=a&iam=2');
+});
+
+test('the shared loading skeleton renders three placeholder cards', () => {
+  render(<PaperReviewsSkeleton />);
+  expect(screen.getByRole('status')).toBeInTheDocument();
+  expect(screen.getByText('Loading student reviews…')).toBeInTheDocument();
+  expect(document.querySelectorAll('.edx-paper-skeleton-card')).toHaveLength(3);
+});
+
+test('old lead-in lines are stripped from the displayed card text only', async () => {
+  listCommunityReviews.mockResolvedValue([
+    posted('lead', 'ENG201', 'midterm', 'Paper Content:\nTopics:CS401\nThe paper was easy and conceptual.'),
+    posted('mid', 'CS408', 'midterm', 'Short questions were easy.\nTopics:CS501 was covered in lectures.'),
+  ]);
+  listLegacyReviews.mockResolvedValue([]);
+  render(<ExamPaperCommunity user={null} subject="ENG201" term="midterm"/>);
+  expect(await screen.findByText('The paper was easy and conceptual.')).toBeInTheDocument();
+  const cardText = [...document.querySelectorAll('.edx-paper-card')].map(c => c.textContent).join('\n');
+  expect(cardText).not.toContain('Paper Content:');
+  expect(cardText).not.toContain('Topics:CS401');
+  // A Topics line in the middle of the text is real content, not a lead-in.
+  expect(cardText).toContain('Topics:CS501 was covered in lectures.');
+  // The share/copy text still carries the full stored text, lead-ins included.
+  const share = screen.getAllByRole('link', { name: /Share on WhatsApp/ })[0];
+  expect(share).toHaveAttribute('href', expect.stringContaining('Paper%20Content'));
+});
+
+test('stripReviewLeadIns strips only leading Paper Content / Topics lines', () => {
+  expect(stripReviewLeadIns('Paper Content:\nTopics:CS401\nReal text')).toBe('Real text');
+  expect(stripReviewLeadIns('Paper Content\nReal text')).toBe('Real text');
+  expect(stripReviewLeadIns('Topics: CS501\nReal text')).toBe('Real text');
+  expect(stripReviewLeadIns('First line.\nTopics:CS401 stays here')).toBe('First line.\nTopics:CS401 stays here');
+  expect(stripReviewLeadIns('Paper Content:')).toBe('Paper Content:');
 });
 
 test('a previous private submission is visible only to its signed-in author, and never public by default', async () => {

@@ -574,20 +574,6 @@
 .edx-paper-count{font-size:.8rem;color:var(--ex-muted);font-weight:700}
 .edx-paper-meta-line{color:var(--ex-muted)}
 .edx-paper-note{color:var(--ex-muted);font-size:.9rem}
-/* Lecture picker feedback (public builder AND admin tabs — both load this
-   file; the redesign sheet only covers .edx-paper-page, so admin labels
-   had no selected highlight at all). */
-.edx-paper-lecture{transition:border-color .15s ease,background .15s ease}
-.edx-paper-lecture:hover{border-color:#818cf8}
-.edx-paper-lecture:has(input:checked){border-color:#6366f1;background:rgba(99,102,241,.1)}
-/* Admin test-paper lists — clean card rows instead of plain bullets. */
-.edx-paper-admin-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.edx-paper-admin-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:13px 15px;border:1px solid var(--ex-line);border-radius:13px;background:var(--ex-card);overflow-wrap:anywhere}
-.edx-paper-admin-row>div{flex:1 1 100%}
-.edx-paper-admin-row-text{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
-.edx-paper-admin-row-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
-.edx-paper-admin-row-actions .edx-exam-secondary,.edx-paper-admin-row-actions .edx-exam-primary{flex-shrink:0}
-@media(max-width:640px){.edx-paper-admin-row-actions{flex:1 1 100%;margin-left:0}.edx-paper-admin-row-actions>*{flex:1 1 100%}}
 
 /* Subject picker + missing-data popup */
 .edx-paper-subject-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:14px 0}
@@ -602,3 +588,18 @@
   .edx-exam-actions>*{width:100%}
   .edx-exam-actions{display:grid}
 }
+
+/* Paper Reviews loading skeleton (shared with ExamPaperCommunity): the same
+   classes the reviews chunk styles, duplicated here with literal colours so
+   the Suspense fallback is styled before that chunk loads. */
+.edx-paper-skeleton{display:grid;gap:14px}
+.edx-paper-skeleton>span{font-size:.85rem;color:#52627c}
+.edx-paper-skeleton-card{display:grid;gap:10px;padding:clamp(16px,2.5vw,24px);border:1px solid rgba(133,148,176,.25);border-radius:22px;background:#fff;animation:edx-paper-pulse 1.4s ease-in-out infinite}
+.edx-paper-skeleton-line{display:block;height:12px;border-radius:6px;background:#f5f7ff}
+.edx-paper-skeleton-line--title{width:42%;height:16px}
+.edx-paper-skeleton-line--short{width:64%}
+@keyframes edx-paper-pulse{0%,100%{opacity:1}50%{opacity:.55}}
+.dark .edx-paper-skeleton>span{color:#adbad1}
+.dark .edx-paper-skeleton-card{border-color:rgba(148,163,184,.26);background:#131d32}
+.dark .edx-paper-skeleton-line{background:#1c2942}
+@media(prefers-reduced-motion:reduce){.edx-paper-skeleton-card{animation:none}}
