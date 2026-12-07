@@ -76,6 +76,9 @@
 .edx-paper-list{margin:0;padding-left:22px;font-size:.91rem;color:var(--ep-ink);overflow-wrap:anywhere;list-style:decimal}
 .edx-paper-list li{margin:3px 0;padding-left:2px}
 .edx-paper-list li::marker{font-weight:700;color:#6366f1}
+.edx-paper-bullets{margin:0;padding-left:22px;font-size:.91rem;color:var(--ep-ink);overflow-wrap:anywhere;list-style:disc}
+.edx-paper-bullets li{margin:3px 0;padding-left:2px}
+.edx-paper-bullets li::marker{font-weight:700;color:#6366f1}
 .edx-paper-section{display:grid;gap:6px}
 .edx-paper-content .edx-paper-section-title{display:block;font-size:.91rem;font-weight:750}
 .edx-paper-card-bottom{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;padding-top:10px;border-top:1px solid var(--ep-border)}

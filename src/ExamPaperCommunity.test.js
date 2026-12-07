@@ -630,3 +630,50 @@ test('labelled sections render with a section title and a list', async () => {
   expect(screen.getByText('Long Questions')).toBeInTheDocument();
   expect(document.querySelectorAll('.edx-paper-list li')).toHaveLength(3);
 });
+
+test('R182 renders S/Q + L/Q as numbered lists and unnumbered MCQs as bullets', async () => {
+  // R182 (BT611, Anonymous, 9:30 AM, 07-12-2026): MCQs as run-on prose,
+  // S/Q and L/Q in "N:" form. Before the round-2 fix the card was one blob.
+  const r182 = "MCQs:from ppts. is the application of Food science and engineering principles to the processing packaging and storage of food. Crude fat is also called........ is the essential component of both blood and muscle pigments. Brain's principle neurotransmitter is ....... UHT stands for...... Bran is the outer chafft coat that covers the ....... The specific gravity of oils and fats is ...... S/Q: 1: Composition of food matrix. 2:Heat methods to prevent microbial growth. 3:Purpose of cheddaring in cheddar cheese making. L/Q: 1:Note on Vitamin E. 2:Name five fermented dairy products. 3:Detection of amylase in milk.";
+  listCommunityReviews.mockResolvedValue([posted('r182', 'BT611', 'midterm', r182)]);
+  listLegacyReviews.mockResolvedValue([]);
+  render(<ExamPaperCommunity user={null} subject="BT611" term="midterm"/>);
+  expect(await screen.findByText('from ppts.')).toBeInTheDocument();
+  expect(screen.getByText('MCQs')).toBeInTheDocument();
+  expect(screen.getByText('Short Questions')).toBeInTheDocument();
+  expect(screen.getByText('Long Questions')).toBeInTheDocument();
+  const bullets = document.querySelectorAll('.edx-paper-bullets li');
+  expect(bullets).toHaveLength(8);
+  expect(bullets[0].textContent).toBe('from ppts.');
+  expect(bullets[2].textContent).toBe('Crude fat is also called........');
+  expect(bullets[7].textContent).toBe('The specific gravity of oils and fats is ......');
+  expect(document.querySelectorAll('.edx-paper-list li')).toHaveLength(6);
+  expect(document.querySelector('.edx-paper-content').textContent).not.toContain('S/Q:');
+  expect(document.querySelector('.edx-paper-content').textContent).not.toContain('L/Q:');
+  // The share carries the same formatted text (bullets + numbered lists).
+  const share = screen.getAllByRole('link', { name: /Share on WhatsApp/ })[0];
+  const text = new URL(share.getAttribute('href')).searchParams.get('text');
+  expect(text).toContain('MCQs:\n• from ppts.\n• is the application of Food science and engineering principles');
+  expect(text).toContain('Short Questions:\n1. Composition of food matrix.\n2. Heat methods to prevent microbial growth.\n3. Purpose of cheddaring in cheddar cheese making.');
+  expect(text).toContain('Long Questions:\n1. Note on Vitamin E.\n2. Name five fermented dairy products.\n3. Detection of amylase in milk.');
+  expect(text).toContain('Join our WhatsApp Channel: https://whatsapp.com/channel/0029VbCDeqjG3R3aB64KIz45');
+  expect(text).toContain('Join our WhatsApp Group: https://chat.whatsapp.com/FqHhC0eSiD44IC0tLUMGPM?s=cl&p=a&iam=2');
+});
+
+test('R198 renders 14 MCQ bullets, numbered short/long lists and a Tip paragraph', async () => {
+  // R198 (BT611T, Anonymous, 07-12-2026): the Tip line must not be
+  // swallowed into the last Long Question.
+  const r198 = "MCQs: Which product is made by lactic acid bacteria? Milk is heated at 132°C for a second in which process? (pasteurization / UHT / none / all) ___ became widely used in 1950s (fridges / incubators / oven / all). Kjeldahl method ka year. Example of back slopping (yogurt from milk / yogurt from whey ...). Which cheese is harder? Bran covers which layer? ___ makes the backbone of protein (primary / secondary / tertiary / quaternary structure). ___ cannot be further hydrolyzed (monosaccharide / polysaccharide / disaccharide). Heating material up to or below 100 is ___. Vitamin for formation of bones and teeth (A / K / E / D). Concentration of salt in cheddar cheese. A key enzyme of the nervous system (acetylcholine esterase). Application of food science and engineering to selection, preservation etc. (food technology). Short Questions: 1. What is cellulose and why is it important? 2. Which factors affect cheese making? 3. Standardization of milk for cheese making. Long Questions: 1. Spoilage of fish. 2. Name 10 trace elements. 3. Enzymes and their role in food. Tip: Subjective Mughal special file se, subjective aur objective Miss hidden file se. MCQs ke liye handouts aur ChatGPT interactive quizzes.";
+  listCommunityReviews.mockResolvedValue([posted('r198', 'BT611T', 'midterm', r198)]);
+  listLegacyReviews.mockResolvedValue([]);
+  render(<ExamPaperCommunity user={null} subject="BT611T" term="midterm"/>);
+  expect(await screen.findByText('Which product is made by lactic acid bacteria?')).toBeInTheDocument();
+  expect(document.querySelectorAll('.edx-paper-bullets li')).toHaveLength(14);
+  expect(document.querySelectorAll('.edx-paper-list li')).toHaveLength(6);
+  expect(screen.getByText(/Tip: Subjective Mughal special file se/)).toBeInTheDocument();
+  // The Tip line is a paragraph after the Long Questions list, not an
+  // item inside it.
+  const listItems = document.querySelectorAll('.edx-paper-list li');
+  expect(listItems[5].textContent).toBe('Enzymes and their role in food.');
+  expect(document.querySelector('.edx-paper-content').textContent).not.toContain('role in food. Tip:');
+});

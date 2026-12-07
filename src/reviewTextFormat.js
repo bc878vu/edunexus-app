@@ -31,6 +31,7 @@ export function stripReviewLeadIns(value) {
 // ---------------------------------------------------------------------------
 // Structured blocks: { kind: 'paragraph', text }
 //                     { kind: 'list', start, q, items }
+//                     { kind: 'bullets', items }
 //                     { kind: 'section', title, blocks }
 // A list keeps the original numbering (start) and whether items were
 // "Q1:" style (q) so the plain-text form re-renders identically.
@@ -43,6 +44,9 @@ const SECTION_DEFS = [
   { pattern: /^long\s+questions?$/i, title: 'Long Questions' },
   { pattern: /^short$/i, title: 'Short Questions' },
   { pattern: /^long$/i, title: 'Long Questions' },
+  // Students write the abbreviations "S/Q" and "L/Q" for the same sections.
+  { pattern: /^s\/q$/i, title: 'Short Questions' },
+  { pattern: /^l\/q$/i, title: 'Long Questions' },
 ];
 const canonicalTitle = (raw) => {
   const def = SECTION_DEFS.find(d => d.pattern.test(raw.trim()));
@@ -54,7 +58,7 @@ const canonicalTitle = (raw) => {
 // title (with an optional ":"). "MCQs: From Handouts & Files." is a header
 // with prose content; "the mcqs were easy" is not a header.
 function nextColonHeader(s) {
-  const re = /(MCQs?|Subjective|Short\s+Questions?|Long\s+Questions?|Short|Long)\s*:/gi;
+  const re = /(MCQs?|Subjective|Short\s+Questions?|Long\s+Questions?|Short|Long|S\/Q|L\/Q)\s*:/gi;
   for (const m of s.matchAll(re)) {
     const before = s.slice(0, m.index);
     if (m.index === 0 || /[.!?]["')\]]?\s+$/.test(before)) {
@@ -78,7 +82,7 @@ function splitSections(text) {
     current = { title, text: '' };
   };
   for (const line of text.split('\n')) {
-    const bare = line.trim().match(/^(MCQs?|Subjective|Short\s+Questions?|Long\s+Questions?|Short|Long)\s*:?\s*$/i);
+    const bare = line.trim().match(/^(MCQs?|Subjective|Short\s+Questions?|Long\s+Questions?|Short|Long|S\/Q|L\/Q)\s*:?\s*$/i);
     if (bare) { startSection(canonicalTitle(bare[1])); continue; }
     let rest = line;
     for (;;) {
@@ -93,9 +97,11 @@ function splitSections(text) {
   return segments;
 }
 
-// A numbered-item marker: "1.", "1)", "1 -", "Q1:", "Q1." — or a bare
+// A numbered-item marker: "1.", "1)", "1 -", "1:", "Q1:", "Q1." — or a bare
 // "1 " but only when the next word starts with a capital letter, so "2
-// brothers" or "10% or 1/10" never split. A marker must be preceded by
+// brothers" or "10% or 1/10" never split. A bare "1:" needs the item to
+// start with a letter, quote or paren (see findMarkers), so times like
+// "9:30 AM" never become items. A marker must be preceded by
 // the start of the text, whitespace, or "(", so digits inside a larger
 // number ("4096", "2026") never match. The separator does NOT consume the
 // space after it: a rejected candidate such as "(6)" must not swallow the
@@ -107,9 +113,12 @@ function findMarkers(chunk) {
   for (const m of chunk.matchAll(MARKER_RE)) {
     const sep = m[4];
     const q = Boolean(m[2]);
-    if (sep === ':' && !q) continue;
     const rest = chunk.slice(m.index + m[0].length);
     const after = (rest.match(/^\s*(\S)/) || [])[1] || '';
+    // A bare "N:" marker is a list item only when the item starts with a
+    // letter, quote or paren — never a digit, so times ("9:30 AM") and
+    // years ("1: 2026") never become items. ("Q1:" already allows ":".)
+    if (sep === ':' && !q && !/^[A-Za-z"'(/]/.test(after)) continue;
     if (/^\s+$/.test(sep) && !/^[A-Z]/.test(after)) continue;
     if (/^[0-9]/.test(after)) {
       // The item text starts with a number ("6)4 kilobytes", "8)1/2
@@ -183,12 +192,21 @@ function splitNumberedLists(chunk, allowSingle = false) {
     const restAfterLast = chunk.slice(lastMarker.end);
     const blank = restAfterLast.search(/\n\s*\n/);
     const lastEnd = Math.min(nextPos, blank === -1 ? chunk.length : lastMarker.end + blank);
+    // A trailing note ("Tip: ...", "Note: ...") after the last item is a
+    // closing paragraph, not part of the last question — cut the item at
+    // the label so the note becomes trailing prose.
+    let cutEnd = lastEnd;
+    const label = restAfterLast.match(/([.!?]["')\]]?\s+)(Tip|Note|Important|Remember)\s*:/);
+    if (label) {
+      const labelPos = lastMarker.end + label.index + label[1].length;
+      if (labelPos > lastMarker.end && labelPos < cutEnd) cutEnd = labelPos;
+    }
     const items = run.map((marker, i) => {
-      const end = i + 1 < run.length ? run[i + 1].pos : lastEnd;
+      const end = i + 1 < run.length ? run[i + 1].pos : cutEnd;
       return collapseWhitespace(chunk.slice(marker.end, end));
     });
     blocks.push({ kind: 'list', start: run[0].num, q: run[0].q, items });
-    cursor = lastEnd;
+    cursor = cutEnd;
     while (cursor < chunk.length && (chunk[cursor] === '\n' || chunk[cursor] === ' ')) cursor++;
     // Anything left after the list is trailing prose — it may hold another
     // list, so recurse on it. The recursion consumes the rest of the chunk,
@@ -215,14 +233,79 @@ export function formatReviewBlocks(value) {
   for (const seg of splitSections(text)) {
     // Inside a labelled section a lone "1. ..." is unambiguously a list item.
     const inner = splitNumberedLists(seg.text, seg.title != null);
-    if (seg.title == null) blocks.push(...inner);
-    else blocks.push({ kind: 'section', title: seg.title, blocks: inner });
+    if (seg.title == null) { blocks.push(...inner); continue; }
+    // An MCQs section with no numbered items is usually one
+    // fill-in-the-blank stem per sentence — show it as bullets, not a blob.
+    if (seg.title === 'MCQs' && inner.length === 1 && inner[0].kind === 'paragraph') {
+      const sentences = splitMcqSentences(inner[0].text);
+      if (sentences && sentences.length >= 2) {
+        blocks.push({ kind: 'section', title: seg.title, blocks: [{ kind: 'bullets', items: sentences }] });
+        continue;
+      }
+    }
+    blocks.push({ kind: 'section', title: seg.title, blocks: inner });
   }
   return blocks;
 }
 
+// Sentence-splitting for an explicit MCQs section with no numbered items:
+// each sentence is typically one fill-in-the-blank MCQ stem. Plain
+// experience paragraphs are NEVER split — only an MCQs section gets this.
+// Guards: decimals ("3.5"), temperatures ("132°C") and years ("1950s")
+// never split; a split needs a terminator followed by whitespace and a
+// sentence start (capital, blank "___", quote or paren); known
+// abbreviations ("etc.") never end a sentence; a run of 4+ dots is a blank
+// marker and ends a stem even when the next stem starts lowercase ("is
+// the essential ..."); a leading source note ("from ppts.") is its own
+// line. Returns null when fewer than 2 sentences result (paragraph).
+const SENTENCE_ABBREV = new Set(['etc', 'eg', 'ie', 'vs', 'mr', 'mrs', 'dr', 'st', 'fig', 'eq', 'al', 'dept', 'univ', 'no']);
+
+function splitMcqSentences(text) {
+  let rest = String(text || '').trim();
+  const sentences = [];
+  // Leading source note: "from ppts. is the application ..." — "from
+  // ppts." says where the questions came from; it is not part of the
+  // first stem.
+  const note = rest.match(/^(from\s+[^\s.]+)\.\s+(?=[a-z])/i);
+  if (note) {
+    sentences.push(note[1] + '.');
+    rest = rest.slice(note[0].length);
+  }
+  const isSentenceStart = (ch) => /[A-Z_"'(]/.test(ch || '');
+  let last = 0;
+  for (const m of rest.matchAll(/([.!?]+)(["')\]]*)\s+/g)) {
+    const run = m[1];
+    const dots = (run.match(/\./g) || []).length;
+    const after = rest.slice(m.index + m[0].length);
+    const next = after ? after[0] : '';
+    const isBlankMarker = dots >= 4 && !/[!?]/.test(run);
+    let split = false;
+    if (isBlankMarker) {
+      // A blank marker ends a stem whatever follows, unless the dots sit
+      // inside parens ("... )") or the text simply continues.
+      if (next && !/[\])]/.test(next)) split = true;
+    } else if (isSentenceStart(next)) {
+      // A single terminator (or short ellipsis) ends a sentence — unless
+      // the word before it is an abbreviation ("etc. (food technology).").
+      const beforeWord = (rest.slice(0, m.index).match(/([A-Za-z]+(?:\.[A-Za-z]+)*)$/) || [])[1] || '';
+      if (!SENTENCE_ABBREV.has(beforeWord.replace(/\./g, '').toLowerCase())) split = true;
+    }
+    if (!split) continue;
+    const end = m.index + run.length + m[2].length;
+    const sentence = rest.slice(last, end).trim();
+    if (sentence) sentences.push(sentence);
+    last = m.index + m[0].length;
+  }
+  const tail = rest.slice(last).trim();
+  if (tail) sentences.push(tail);
+  return sentences.length >= 2 ? sentences : null;
+}
+
 function blockToText(block) {
   if (block.kind === 'paragraph') return block.text;
+  if (block.kind === 'bullets') {
+    return block.items.map((item) => '• ' + item).join('\n');
+  }
   if (block.kind === 'list') {
     return block.items.map((item, i) => (block.q
       ? 'Q' + (block.start + i) + ': ' + item

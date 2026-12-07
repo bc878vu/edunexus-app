@@ -115,3 +115,158 @@ test('stripReviewLeadIns still strips only leading Paper Content / Topics lines'
   // repeats the "*Paper Content:*" header the template already prints.
   expect(formatReviewText(stripReviewLeadIns('Paper Content:\n1. First 2. Second'))).toBe('1. First\n2. Second');
 });
+
+// ---------------------------------------------------------------------------
+// Round 2 (2026-12-07): the "N:" shape and unnumbered MCQ prose.
+// R182 (BT611, Anonymous, 9:30 AM, 07-12-2026) and R198 (BT611T,
+// Anonymous, 07-12-2026) — exact stored texts, display only.
+// ---------------------------------------------------------------------------
+
+const R182 = "MCQs:from ppts. is the application of Food science and engineering principles to the processing packaging and storage of food. Crude fat is also called........ is the essential component of both blood and muscle pigments. Brain's principle neurotransmitter is ....... UHT stands for...... Bran is the outer chafft coat that covers the ....... The specific gravity of oils and fats is ...... S/Q: 1: Composition of food matrix. 2:Heat methods to prevent microbial growth. 3:Purpose of cheddaring in cheddar cheese making. L/Q: 1:Note on Vitamin E. 2:Name five fermented dairy products. 3:Detection of amylase in milk.";
+
+const R198 = "MCQs: Which product is made by lactic acid bacteria? Milk is heated at 132°C for a second in which process? (pasteurization / UHT / none / all) ___ became widely used in 1950s (fridges / incubators / oven / all). Kjeldahl method ka year. Example of back slopping (yogurt from milk / yogurt from whey ...). Which cheese is harder? Bran covers which layer? ___ makes the backbone of protein (primary / secondary / tertiary / quaternary structure). ___ cannot be further hydrolyzed (monosaccharide / polysaccharide / disaccharide). Heating material up to or below 100 is ___. Vitamin for formation of bones and teeth (A / K / E / D). Concentration of salt in cheddar cheese. A key enzyme of the nervous system (acetylcholine esterase). Application of food science and engineering to selection, preservation etc. (food technology). Short Questions: 1. What is cellulose and why is it important? 2. Which factors affect cheese making? 3. Standardization of milk for cheese making. Long Questions: 1. Spoilage of fish. 2. Name 10 trace elements. 3. Enzymes and their role in food. Tip: Subjective Mughal special file se, subjective aur objective Miss hidden file se. MCQs ke liye handouts aur ChatGPT interactive quizzes.";
+
+// Word-sequence check for sectioned reviews: section labels become their
+// canonical titles ("S/Q:" -> "Short Questions:") and item markers are
+// added, so strip both sides down to bare words and compare.
+const wordsOfFormatted = (text) => text.split('\n')
+  .filter((l) => !/^(MCQs|Short Questions|Long Questions|Subjective):$/.test(l.trim()))
+  .map((l) => l.replace(/^(?:Q\d+:|\d+[.):]|•)\s*/, ''))
+  .join(' ').replace(/\s+/g, ' ').trim();
+const wordsOfRawSectioned = (raw) => raw
+  .replace(/MCQs?:/gi, ' ')
+  .replace(/S\/Q:/gi, ' ')
+  .replace(/L\/Q:/gi, ' ')
+  .replace(/Short Questions:/gi, ' ')
+  .replace(/Long Questions:/gi, ' ')
+  .replace(/(?:^|(?<=\s))Q\.?\d{1,2}[.):]\s*/g, ' ')
+  .replace(/(?:^|(?<=\s))\d{1,2}[.):]\s*/g, ' ')
+  .replace(/\s+/g, ' ').trim();
+
+test('R182: S/Q + L/Q labels recognised, N: items split, MCQs become bullets', () => {
+  const blocks = formatReviewBlocks(R182);
+  expect(blocks).toHaveLength(3);
+  expect(blocks[0]).toEqual({
+    kind: 'section', title: 'MCQs',
+    blocks: [{ kind: 'bullets', items: [
+      'from ppts.',
+      'is the application of Food science and engineering principles to the processing packaging and storage of food.',
+      'Crude fat is also called........',
+      'is the essential component of both blood and muscle pigments.',
+      "Brain's principle neurotransmitter is .......",
+      'UHT stands for......',
+      'Bran is the outer chafft coat that covers the .......',
+      'The specific gravity of oils and fats is ......',
+    ] }],
+  });
+  expect(blocks[1]).toEqual({
+    kind: 'section', title: 'Short Questions',
+    blocks: [{ kind: 'list', start: 1, q: false, items: [
+      'Composition of food matrix.',
+      'Heat methods to prevent microbial growth.',
+      'Purpose of cheddaring in cheddar cheese making.',
+    ] }],
+  });
+  expect(blocks[2]).toEqual({
+    kind: 'section', title: 'Long Questions',
+    blocks: [{ kind: 'list', start: 1, q: false, items: [
+      'Note on Vitamin E.',
+      'Name five fermented dairy products.',
+      'Detection of amylase in milk.',
+    ] }],
+  });
+  const text = formatReviewText(R182);
+  expect(text).toContain('MCQs:\n• from ppts.\n• is the application of Food science');
+  expect(text).toContain('Short Questions:\n1. Composition of food matrix.\n2. Heat methods to prevent microbial growth.\n3. Purpose of cheddaring in cheddar cheese making.');
+  expect(text).toContain('Long Questions:\n1. Note on Vitamin E.\n2. Name five fermented dairy products.\n3. Detection of amylase in milk.');
+  expect(wordsOfFormatted(text)).toBe(wordsOfRawSectioned(R182));
+});
+
+test('R198: 14 MCQ bullets, numbered short/long lists, Tip stays a closing paragraph', () => {
+  const blocks = formatReviewBlocks(R198);
+  expect(blocks).toHaveLength(3);
+  expect(blocks[0].title).toBe('MCQs');
+  expect(blocks[0].blocks).toEqual([{ kind: 'bullets', items: [
+    'Which product is made by lactic acid bacteria?',
+    'Milk is heated at 132°C for a second in which process?',
+    '(pasteurization / UHT / none / all) ___ became widely used in 1950s (fridges / incubators / oven / all).',
+    'Kjeldahl method ka year.',
+    'Example of back slopping (yogurt from milk / yogurt from whey ...).',
+    'Which cheese is harder?',
+    'Bran covers which layer?',
+    '___ makes the backbone of protein (primary / secondary / tertiary / quaternary structure).',
+    '___ cannot be further hydrolyzed (monosaccharide / polysaccharide / disaccharide).',
+    'Heating material up to or below 100 is ___.',
+    'Vitamin for formation of bones and teeth (A / K / E / D).',
+    'Concentration of salt in cheddar cheese.',
+    'A key enzyme of the nervous system (acetylcholine esterase).',
+    'Application of food science and engineering to selection, preservation etc. (food technology).',
+  ] }]);
+  expect(blocks[1].blocks[0]).toEqual({ kind: 'list', start: 1, q: false, items: [
+    'What is cellulose and why is it important?',
+    'Which factors affect cheese making?',
+    'Standardization of milk for cheese making.',
+  ] });
+  expect(blocks[2].blocks[0]).toEqual({ kind: 'list', start: 1, q: false, items: [
+    'Spoilage of fish.',
+    'Name 10 trace elements.',
+    'Enzymes and their role in food.',
+  ] });
+  expect(blocks[2].blocks[1]).toEqual({ kind: 'paragraph', text: 'Tip: Subjective Mughal special file se, subjective aur objective Miss hidden file se. MCQs ke liye handouts aur ChatGPT interactive quizzes.' });
+  const text = formatReviewText(R198);
+  expect(text).toContain('Long Questions:\n1. Spoilage of fish.\n2. Name 10 trace elements.\n3. Enzymes and their role in food.\nTip: Subjective Mughal special file se');
+  expect(wordsOfFormatted(text)).toBe(wordsOfRawSectioned(R198));
+});
+
+test('N: markers split, but times and years never become items', () => {
+  const blocks = formatReviewBlocks('S/Q: 1: First item. 2:Second item. 3:Third item.');
+  expect(blocks).toEqual([{
+    kind: 'section', title: 'Short Questions',
+    blocks: [{ kind: 'list', start: 1, q: false, items: ['First item.', 'Second item.', 'Third item.'] }],
+  }]);
+  // "09:30 AM" is a time, not item 9 — and a lone "07" is not a list.
+  expect(formatReviewBlocks('Date: 07 DECEMBER 2026. Time: 09:30 AM.')).toEqual([
+    { kind: 'paragraph', text: 'Date: 07 DECEMBER 2026. Time: 09:30 AM.' },
+  ]);
+  expect(formatReviewBlocks('Paper started at 1: 2026 results were out.')).toEqual([
+    { kind: 'paragraph', text: 'Paper started at 1: 2026 results were out.' },
+  ]);
+  // Bare "S/Q" / "L/Q" on their own lines start sections too.
+  const bare = formatReviewBlocks('MCQs\nFirst stem here. Second stem here.\nS/Q\n1: First short.\n2: Second short.');
+  expect(bare[0].title).toBe('MCQs');
+  expect(bare[0].blocks[0].kind).toBe('bullets');
+  expect(bare[1].title).toBe('Short Questions');
+  expect(bare[1].blocks[0].items).toEqual(['First short.', 'Second short.']);
+});
+
+test('a trailing Tip:/Note: after the last item is a closing paragraph, not part of the item', () => {
+  const blocks = formatReviewBlocks('Long Questions: 1. Spoilage of fish. 2. Name 10 trace elements. 3. Enzymes and their role in food. Tip: Prepare from the special file.');
+  expect(blocks[0].blocks).toEqual([
+    { kind: 'list', start: 1, q: false, items: ['Spoilage of fish.', 'Name 10 trace elements.', 'Enzymes and their role in food.'] },
+    { kind: 'paragraph', text: 'Tip: Prepare from the special file.' },
+  ]);
+  const noted = formatReviewBlocks('1. First question 2. Second question 3. Third question. Note: All questions came from lectures.');
+  expect(noted).toEqual([
+    { kind: 'list', start: 1, q: false, items: ['First question', 'Second question', 'Third question.'] },
+    { kind: 'paragraph', text: 'Note: All questions came from lectures.' },
+  ]);
+});
+
+test('sentence splitting never touches prose outside an MCQs section', () => {
+  // A plain experience paragraph stays one paragraph, however many
+  // sentences it holds.
+  const prose = 'Paper bht easy tha. All questions came from handouts. I finished in 30 minutes.';
+  expect(formatReviewBlocks(prose)).toEqual([{ kind: 'paragraph', text: prose }]);
+  // An MCQs section with a single sentence stays a paragraph.
+  expect(formatReviewBlocks('MCQs: From Handouts & Files.')).toEqual([
+    { kind: 'section', title: 'MCQs', blocks: [{ kind: 'paragraph', text: 'From Handouts & Files.' }] },
+  ]);
+  // Decimals, temperatures, years and "etc." never break a split.
+  const guarded = formatReviewBlocks('MCQs: Milk is heated at 132°C for a second. ___ became widely used in 1950s. The value was 3.5. Application to selection, preservation etc. (food technology).');
+  expect(guarded[0].blocks).toEqual([{ kind: 'bullets', items: [
+    'Milk is heated at 132°C for a second.',
+    '___ became widely used in 1950s.',
+    'The value was 3.5.',
+    'Application to selection, preservation etc. (food technology).',
+  ] }]);
+});

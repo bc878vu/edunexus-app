@@ -173,10 +173,14 @@ function renderReviewContent(value) {
 }
 
 // Render a formatted review (see reviewTextFormat.js): prose as paragraphs,
-// numbered runs as a real ordered list (one question per line), labelled
-// sections with their own list. The same words appear in the share text.
+// numbered runs as a real ordered list (one question per line), unnumbered
+// MCQ sentences as a bulleted list, labelled sections with their own list.
+// The same words appear in the share text.
 function renderReviewBlocks(blocks) {
   return (blocks || []).map((block, index) => {
+    if (block.kind === 'bullets') {
+      return <ul key={index} className="edx-paper-bullets">{block.items.map((item, itemIndex) => <li key={itemIndex}>{renderReviewContent(item)}</li>)}</ul>;
+    }
     if (block.kind === 'list') {
       return <ol key={index} start={block.start} className="edx-paper-list">{block.items.map((item, itemIndex) => <li key={itemIndex}>{renderReviewContent(item)}</li>)}</ol>;
     }
