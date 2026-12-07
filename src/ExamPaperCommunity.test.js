@@ -135,19 +135,26 @@ test('share all on WhatsApp walks the shown reviews one at a time', async () => 
   listLegacyReviews.mockResolvedValue([
     posted('cs101','CS101','midterm','CS101 midterm review'),
   ]);
-  const openSpy = jest.spyOn(window, 'open').mockImplementation(() => ({}));
+  // Opening goes through a real anchor click, never window.open: capture the
+  // href of every anchor the component clicks, without letting jsdom
+  // navigate anywhere.
+  const openedHrefs = [];
+  const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { openedHrefs.push(this.getAttribute('href')); });
   try {
     render(<ExamPaperCommunity user={null} subject="MTH101" term="midterm"/>);
     expect(await screen.findByText('MTH101 midterm review')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Share all 4 on WhatsApp' }));
-    // The first review opens with the exact per-review share link.
-    expect(openSpy).toHaveBeenCalledTimes(1);
-    expect(openSpy.mock.calls[0][0]).toBe(whatsAppReviewUrl(posted('mth101','MTH101','midterm','MTH101 midterm review')));
+    // The first review opens with the exact per-review share link, and the
+    // panel renders with a real "Open in WhatsApp" link for the same review.
+    expect(openedHrefs).toHaveLength(1);
+    expect(openedHrefs[0]).toBe(whatsAppReviewUrl(posted('mth101','MTH101','midterm','MTH101 midterm review')));
     expect(screen.getByText(/Review 1 of 4/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open in WhatsApp' })).toHaveAttribute('href', whatsAppReviewUrl(posted('mth101','MTH101','midterm','MTH101 midterm review')));
     fireEvent.click(screen.getByRole('button', { name: 'Next review' }));
-    expect(openSpy).toHaveBeenCalledTimes(2);
-    expect(openSpy.mock.calls[1][0]).toBe(whatsAppReviewUrl(posted('mth202','MTH202','midterm','MTH202 midterm review')));
+    expect(openedHrefs).toHaveLength(2);
+    expect(openedHrefs[1]).toBe(whatsAppReviewUrl(posted('mth202','MTH202','midterm','MTH202 midterm review')));
     expect(screen.getByText(/Review 2 of 4/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open in WhatsApp' })).toHaveAttribute('href', whatsAppReviewUrl(posted('mth202','MTH202','midterm','MTH202 midterm review')));
     fireEvent.click(screen.getByRole('button', { name: 'Next review' }));
     expect(screen.getByText(/Review 3 of 4/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Next review' }));
@@ -155,12 +162,45 @@ test('share all on WhatsApp walks the shown reviews one at a time', async () => 
     // On the last review the action becomes Done; clicking it finishes.
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.getByText(/Done — all 4 reviews opened on WhatsApp/)).toBeInTheDocument();
-    expect(openSpy).toHaveBeenCalledTimes(4);
+    expect(openedHrefs).toHaveLength(4);
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByText(/Done — all 4 reviews/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Share all 4 on WhatsApp' })).toBeInTheDocument();
   } finally {
+    clickSpy.mockRestore();
+  }
+});
+
+test('share-all panel renders even when the browser would report a blocked popup', async () => {
+  // Regression: on real phones window.open() returns null even when the
+  // WhatsApp tab DID open, and the old null-check showed a "popup blocked"
+  // error instead of the queue panel. The panel must never depend on any
+  // popup detection: window.open is never called at all.
+  listCommunityReviews.mockResolvedValue([
+    posted('mth101','MTH101','midterm','MTH101 midterm review'),
+    posted('mth202','MTH202','midterm','MTH202 midterm review'),
+  ]);
+  listLegacyReviews.mockResolvedValue([]);
+  const openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
+  const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {});
+  try {
+    render(<ExamPaperCommunity user={null} subject="MTH101" term="midterm"/>);
+    expect(await screen.findByText('MTH101 midterm review')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Share all 2 on WhatsApp' }));
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(screen.getByText(/Review 1 of 2/)).toBeInTheDocument();
+    // The old false error is gone (the new fallback hint line is fine — it
+    // never replaces the panel and never claims the browser blocked anything).
+    expect(screen.queryByText(/your browser blocked the popup/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/blocked the popup/)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open in WhatsApp' })).toHaveAttribute('href', whatsAppReviewUrl(posted('mth101','MTH101','midterm','MTH101 midterm review')));
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Next review' }));
+    expect(screen.getByText(/Review 2 of 2/)).toBeInTheDocument();
+    expect(clickSpy).toHaveBeenCalledTimes(2);
+  } finally {
     openSpy.mockRestore();
+    clickSpy.mockRestore();
   }
 });
 
@@ -189,18 +229,18 @@ test('stopping a share queue closes the panel without opening more reviews', asy
     posted('mth202','MTH202','midterm','MTH202 midterm review'),
   ]);
   listLegacyReviews.mockResolvedValue([]);
-  const openSpy = jest.spyOn(window, 'open').mockImplementation(() => ({}));
+  const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {});
   try {
     render(<ExamPaperCommunity user={null} subject="MTH101" term="midterm"/>);
     expect(await screen.findByText('MTH101 midterm review')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Share all 2 on WhatsApp' }));
-    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(clickSpy).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
     expect(screen.queryByText(/Review 1 of 2/)).not.toBeInTheDocument();
-    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(clickSpy).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Share all 2 on WhatsApp' })).toBeInTheDocument();
   } finally {
-    openSpy.mockRestore();
+    clickSpy.mockRestore();
   }
 });
 

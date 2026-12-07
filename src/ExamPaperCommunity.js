@@ -269,7 +269,6 @@ export default function ExamPaperCommunity({ user, subject, term, onPublished, h
   const [shareList, setShareList] = useState(null);
   const [shareIndex, setShareIndex] = useState(0);
   const [shareDone, setShareDone] = useState(false);
-  const [shareNotice, setShareNotice] = useState('');
   useEffect(() => {
     let active = true;
     setCommunity([]); setLegacy([]); setTotalCount(null); setLoading(true); setErrors([]);
@@ -363,31 +362,41 @@ export default function ExamPaperCommunity({ user, subject, term, onPublished, h
   // button), with a small panel tracking progress. The queue is a snapshot
   // of the filtered list at the moment sharing starts, so changing the
   // filters mid-queue cannot skip or repeat a review.
-  const openShare = (review) => {
+  // The queue panel is NEVER gated on whether WhatsApp opened: on real
+  // phones window.open() returns null even when the WhatsApp tab DID open,
+  // and the old null-check wrongly showed a "popup blocked" error instead
+  // of the panel, leaving the user stuck on review 1. Opening now goes
+  // through a real anchor click — a user gesture, never blocked as a
+  // popup — and the panel also carries a real "Open in WhatsApp" link for
+  // the current review, so the user can always re-open it by tapping.
+  // There is no return value to check, so a false "blocked" error cannot
+  // appear again.
+  const openShareLink = (review) => {
     try {
-      const win = window.open(whatsAppReviewUrl(review), '_blank', 'noopener,noreferrer');
-      if (!win) {
-        setShareNotice('WhatsApp did not open — your browser blocked the popup. Allow popups for this site and try again.');
-        return false;
-      }
-      setShareNotice('');
-      return true;
+      const a = document.createElement('a');
+      a.href = whatsAppReviewUrl(review);
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
     } catch (_) {
-      setShareNotice('WhatsApp could not be opened from this browser. Use the Share on WhatsApp button on a single review instead.');
-      return false;
+      // No-op: the panel's own "Open in WhatsApp" link is the fallback.
     }
   };
   const startShareAll = () => {
     if (!reviews.length || shareList) return;
-    if (openShare(reviews[0])) { setShareList(reviews); setShareIndex(0); setShareDone(false); }
+    setShareList(reviews); setShareIndex(0); setShareDone(false);
+    openShareLink(reviews[0]);
   };
   const nextShare = () => {
     if (!shareList) return;
     if (shareIndex + 1 >= shareList.length) { setShareDone(true); return; }
     const next = shareIndex + 1;
-    if (openShare(shareList[next])) setShareIndex(next);
+    setShareIndex(next);
+    openShareLink(shareList[next]);
   };
-  const stopShareAll = () => { setShareList(null); setShareIndex(0); setShareDone(false); setShareNotice(''); };
+  const stopShareAll = () => { setShareList(null); setShareIndex(0); setShareDone(false); };
   return <div className="edx-paper">
     <section className="edx-paper-hero" aria-labelledby="edx-paper-title">
       <span className="edx-paper-kicker"><MessageCircle size={16}/> Paper reviews</span>
@@ -417,14 +426,14 @@ export default function ExamPaperCommunity({ user, subject, term, onPublished, h
         </> : <>
           <strong>Review {shareIndex + 1} of {shareList.length} — {safe(shareList[shareIndex].subject, 12)} · {formatExamDate(shareList[shareIndex].examDate)}</strong>
           <p>WhatsApp opens one message at a time. Send this review, come back here, then tap Next review for the following one.</p>
-          {shareNotice && <p className="edx-paper-share-queue-notice" role="alert">{shareNotice}</p>}
           <div className="edx-paper-share-queue-actions">
+            <a href={whatsAppReviewUrl(shareList[shareIndex])} target="_blank" rel="noopener noreferrer" className="edx-paper-copy"><Share2 size={16} /> Open in WhatsApp</a>
             <button type="button" className="edx-paper-whatsapp" onClick={nextShare}><Share2 size={16} /> {shareIndex + 1 >= shareList.length ? 'Done' : 'Next review'}</button>
             <button type="button" className="edx-paper-copy" onClick={stopShareAll}>Stop</button>
           </div>
+          <p>If WhatsApp did not open, tap Open in WhatsApp again.</p>
         </>}
       </section>}
-      {!shareList && shareNotice && <div className="edx-paper-alert" role="alert">{shareNotice}</div>}
       <div className="edx-paper-group"><MessageCircle size={19}/><p>Follow EduNexus for more paper discussions and updates.</p><a href={EDUNEXUS_WHATSAPP_GROUP} target="_blank" rel="noopener noreferrer">Join our WhatsApp group <ExternalLink size={15}/></a></div>
       {loading && <div className="edx-paper-skeleton" role="status">Loading student reviews…</div>}
       {errors.map(error => <div key={error.key} className="edx-paper-alert" role="alert">{error.message} <button type="button" onClick={()=>setReloadKey(n=>n+1)}>Retry</button></div>)}
