@@ -161,22 +161,30 @@ test('share all on WhatsApp walks the shown reviews one at a time', async () => 
     // The small retry link re-opens the CURRENT review only.
     expect(screen.getByRole('link', { name: 'WhatsApp na khula ho to is review ko dobara kholein' })).toHaveAttribute('href', whatsAppReviewUrl(posted('mth101','MTH101','midterm','MTH101 midterm review')));
     fireEvent.click(nextLink());
-    // The link itself opens the next review (no second programmatic open),
-    // the panel advances, and the persisted index follows.
-    expect(openedHrefs).toHaveLength(1);
-    expect(screen.getByText(/Review 2 of 4/)).toBeInTheDocument();
+    // The click opens the next review PROGRAMMATICALLY with the URL
+    // captured before the state update (a plain anchor click would
+    // navigate to the re-rendered, one-ahead href — the off-by-one that
+    // skipped the displayed review). The opened review must be exactly
+    // the one the panel now displays.
+    expect(openedHrefs).toHaveLength(2);
+    expect(openedHrefs[1]).toBe(whatsAppReviewUrl(posted('mth202','MTH202','midterm','MTH202 midterm review')));
+    expect(screen.getByText(/Review 2 of 4 — MTH202/)).toBeInTheDocument();
     expect(storedQueue()).toEqual({ ids: ['mth101', 'mth202', 'mth601', 'cs101'], index: 1 });
     expect(nextLink()).toHaveAttribute('href', whatsAppReviewUrl(posted('mth601','MTH601','finalterm','MTH601 finalterm review')));
     expect(screen.getByRole('link', { name: 'WhatsApp na khula ho to is review ko dobara kholein' })).toHaveAttribute('href', whatsAppReviewUrl(posted('mth202','MTH202','midterm','MTH202 midterm review')));
     fireEvent.click(nextLink());
-    expect(screen.getByText(/Review 3 of 4/)).toBeInTheDocument();
+    expect(openedHrefs).toHaveLength(3);
+    expect(openedHrefs[2]).toBe(whatsAppReviewUrl(posted('mth601','MTH601','finalterm','MTH601 finalterm review')));
+    expect(screen.getByText(/Review 3 of 4 — MTH601/)).toBeInTheDocument();
     fireEvent.click(nextLink());
-    expect(screen.getByText(/Review 4 of 4/)).toBeInTheDocument();
+    expect(openedHrefs).toHaveLength(4);
+    expect(openedHrefs[3]).toBe(whatsAppReviewUrl(posted('cs101','CS101','midterm','CS101 midterm review')));
+    expect(screen.getByText(/Review 4 of 4 — CS101/)).toBeInTheDocument();
     // On the last review there is no next review: the control becomes Done.
     expect(screen.queryByRole('link', { name: 'Next review' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.getByText(/Done — all 4 reviews opened on WhatsApp/)).toBeInTheDocument();
-    expect(openedHrefs).toHaveLength(1);
+    expect(openedHrefs).toHaveLength(4);
     expect(window.sessionStorage.getItem('edx-paper-share-queue-v1')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByText(/Done — all 4 reviews/)).not.toBeInTheDocument();
@@ -218,6 +226,49 @@ test('share queue survives a page reload while the user is in WhatsApp', async (
   }
 });
 
+test('next review opens exactly the review the panel then displays, even after a reload', async () => {
+  // Regression (live, 2026-12-07): the Next anchor's href was derived from
+  // shareIndex, and React flushes the click's state update before the
+  // browser follows the href — so the browser opened the re-rendered,
+  // one-ahead review while the panel displayed the previous one, and the
+  // displayed review was skipped and never shared. At every step the
+  // review WhatsApp actually opens must be the review the panel shows.
+  listCommunityReviews.mockResolvedValue([
+    posted('mth101','MTH101','midterm','MTH101 midterm review'),
+    posted('mth202','MTH202','midterm','MTH202 midterm review'),
+    posted('mth601','MTH601','finalterm','MTH601 finalterm review'),
+  ]);
+  listLegacyReviews.mockResolvedValue([]);
+  const openedHrefs = [];
+  const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () { openedHrefs.push(this.getAttribute('href')); });
+  try {
+    render(<ExamPaperCommunity user={null} subject="MTH101" term="midterm"/>);
+    expect(await screen.findByText('MTH101 midterm review')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Share all 3 on WhatsApp' }));
+    expect(openedHrefs).toEqual([whatsAppReviewUrl(posted('mth101','MTH101','midterm','MTH101 midterm review'))]);
+    expect(screen.getByText(/Review 1 of 3 — MTH101/)).toBeInTheDocument();
+    // Step 2: the Next link's href and the opened review must both be the
+    // review the panel is about to display.
+    expect(screen.getByRole('link', { name: 'Next review' })).toHaveAttribute('href', whatsAppReviewUrl(posted('mth202','MTH202','midterm','MTH202 midterm review')));
+    fireEvent.click(screen.getByRole('link', { name: 'Next review' }));
+    expect(openedHrefs).toHaveLength(2);
+    expect(openedHrefs[1]).toBe(whatsAppReviewUrl(posted('mth202','MTH202','midterm','MTH202 midterm review')));
+    expect(screen.getByText(/Review 2 of 3 — MTH202/)).toBeInTheDocument();
+    // Reload mid-queue: the panel restores at the same position, and the
+    // next tap must still open exactly the review the panel then shows.
+    cleanup();
+    render(<ExamPaperCommunity user={null} subject="MTH101" term="midterm"/>);
+    expect(await screen.findByText(/Review 2 of 3 — MTH202/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Next review' })).toHaveAttribute('href', whatsAppReviewUrl(posted('mth601','MTH601','finalterm','MTH601 finalterm review')));
+    fireEvent.click(screen.getByRole('link', { name: 'Next review' }));
+    expect(openedHrefs).toHaveLength(3);
+    expect(openedHrefs[2]).toBe(whatsAppReviewUrl(posted('mth601','MTH601','finalterm','MTH601 finalterm review')));
+    expect(screen.getByText(/Review 3 of 3 — MTH601/)).toBeInTheDocument();
+  } finally {
+    clickSpy.mockRestore();
+  }
+});
+
 test('share-all panel renders even when the browser would report a blocked popup', async () => {
   // Regression: on real phones window.open() returns null even when the
   // WhatsApp tab DID open, and the old null-check showed a "popup blocked"
@@ -247,7 +298,9 @@ test('share-all panel renders even when the browser would report a blocked popup
     fireEvent.click(screen.getByRole('link', { name: 'Next review' }));
     expect(screen.getByText(/Review 2 of 2/)).toBeInTheDocument();
     expect(JSON.parse(window.sessionStorage.getItem('edx-paper-share-queue-v1'))).toEqual({ ids: ['mth101', 'mth202'], index: 1 });
-    expect(clickSpy).toHaveBeenCalledTimes(1);
+    // Next also opens programmatically now (URL captured before the state
+    // update), so a second anchor click happened — one per review shared.
+    expect(clickSpy).toHaveBeenCalledTimes(2);
   } finally {
     openSpy.mockRestore();
     clickSpy.mockRestore();

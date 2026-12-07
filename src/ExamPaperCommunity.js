@@ -418,6 +418,12 @@ export default function ExamPaperCommunity({ user, subject, term, onPublished, h
   // advance step and open step. The queue position is written to
   // sessionStorage synchronously inside these handlers (not in an effect),
   // so it survives even if the tab is evicted mid-navigation.
+  // The Next link's href is only the address shown for right-click /
+  // copy-link: the click itself is preventDefaulted and opened through
+  // openShareLink with the URL captured BEFORE the state update, because
+  // React flushes the update before the browser follows the href and a
+  // plain anchor would navigate to the re-rendered, one-ahead href
+  // (the off-by-one that skipped the displayed review).
   const openShareLink = (review) => {
     try {
       const a = document.createElement('a');
@@ -437,10 +443,20 @@ export default function ExamPaperCommunity({ user, subject, term, onPublished, h
     saveShareQueue(reviews.map(r => r.id), 0);
     openShareLink(reviews[0]);
   };
-  const nextShare = () => {
+  const nextShare = (e) => {
     if (!shareList) return;
     if (shareIndex + 1 >= shareList.length) { setShareDone(true); clearShareQueue(); return; }
     const next = shareIndex + 1;
+    // OFF-BY-ONE FIX: the Next anchor's href is derived from shareIndex,
+    // and React flushes this click's setShareIndex synchronously — before
+    // the browser follows the href. A plain anchor click therefore
+    // navigated to the RE-RENDERED (one-ahead) href, opening the review
+    // after the one the panel just displayed and skipping it entirely.
+    // So capture the next review's link FIRST and open it programmatically
+    // (the same openShareLink startShareAll uses for review 1), and stop
+    // the anchor's own navigation.
+    if (e) e.preventDefault();
+    openShareLink(shareList[next]);
     setShareIndex(next);
     saveShareQueue(shareList.map(r => r.id), next);
   };
