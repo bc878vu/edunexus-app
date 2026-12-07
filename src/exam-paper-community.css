@@ -40,6 +40,17 @@
 .edx-paper-feed-head{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:14px}
 .edx-paper-feed-head p{font-size:.91rem;max-width:830px}
 .edx-paper-feed-count{border:1px solid var(--ep-border);background:var(--ep-soft);border-radius:999px;padding:9px 13px;color:var(--ep-muted);font-size:.76rem;font-weight:750;white-space:nowrap}
+.edx-paper-feed-side{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.edx-paper-share-all{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 14px;border-radius:11px;border:1px solid #16a34a;background:#16a34a;color:#fff;font-size:.82rem;font-weight:760;min-height:41px;cursor:pointer;transition:filter .18s ease,transform .18s ease;white-space:nowrap}
+.edx-paper-share-all:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.edx-paper-share-queue{display:grid;gap:8px;border:1px solid rgba(22,163,74,.35);border-radius:16px;background:rgba(22,163,74,.07);padding:15px 18px}
+.edx-paper-share-queue strong{font-size:.9rem}
+.edx-paper-share-queue p{margin:0;font-size:.83rem;color:var(--ep-muted)}
+.edx-paper-share-queue-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.edx-paper-share-queue-actions :is(a,button){display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 14px;border-radius:11px;font-size:.82rem;font-weight:760;min-height:41px;cursor:pointer;transition:filter .18s ease,transform .18s ease}
+.edx-paper-share-queue-actions :is(a,button):hover{filter:brightness(1.06);transform:translateY(-1px)}
+.edx-paper-share-queue-notice{color:#be123c!important}
+@media(max-width:700px){.edx-paper-feed-side{align-self:flex-start}}
 .edx-paper-group{display:flex;align-items:center;gap:13px;flex-wrap:wrap;border:1px solid rgba(22,163,74,.21);border-radius:16px;background:rgba(22,163,74,.065);padding:15px 18px;color:#15803d}
 .edx-paper-group p{flex:1;min-width:150px;margin:0;font-size:.83rem;color:var(--ep-ink)}
 .edx-paper-group a{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:11px;padding:9px 12px;background:#15803d;color:white;font-size:.78rem;font-weight:800;text-decoration:none}

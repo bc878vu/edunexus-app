@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-li
 import { readFileSync } from 'fs';
 import path from 'path';
 import ExamPaperCommunity from './ExamPaperCommunity';
+import { whatsAppReviewUrl } from './examReviewFormat';
 import { collection, onSnapshot, query } from 'firebase/firestore';
 import {
   listCommunityReviews, listLegacyReviews, listSubmissions,
@@ -123,6 +124,84 @@ test('a course-code prefix matches every subject in that category', async () => 
   fireEvent.change(codeInput,{target:{value:''}});
   expect(screen.queryByText('CS101 midterm review')).not.toBeInTheDocument();
   expect(screen.queryByText('MTH101 midterm review')).not.toBeInTheDocument();
+});
+
+test('share all on WhatsApp walks the shown reviews one at a time', async () => {
+  listCommunityReviews.mockResolvedValue([
+    posted('mth101','MTH101','midterm','MTH101 midterm review'),
+    posted('mth202','MTH202','midterm','MTH202 midterm review'),
+    posted('mth601','MTH601','finalterm','MTH601 finalterm review'),
+  ]);
+  listLegacyReviews.mockResolvedValue([
+    posted('cs101','CS101','midterm','CS101 midterm review'),
+  ]);
+  const openSpy = jest.spyOn(window, 'open').mockImplementation(() => ({}));
+  try {
+    render(<ExamPaperCommunity user={null} subject="MTH101" term="midterm"/>);
+    expect(await screen.findByText('MTH101 midterm review')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Share all 4 on WhatsApp' }));
+    // The first review opens with the exact per-review share link.
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(openSpy.mock.calls[0][0]).toBe(whatsAppReviewUrl(posted('mth101','MTH101','midterm','MTH101 midterm review')));
+    expect(screen.getByText(/Review 1 of 4/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next review' }));
+    expect(openSpy).toHaveBeenCalledTimes(2);
+    expect(openSpy.mock.calls[1][0]).toBe(whatsAppReviewUrl(posted('mth202','MTH202','midterm','MTH202 midterm review')));
+    expect(screen.getByText(/Review 2 of 4/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next review' }));
+    expect(screen.getByText(/Review 3 of 4/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next review' }));
+    expect(screen.getByText(/Review 4 of 4/)).toBeInTheDocument();
+    // On the last review the action becomes Done; clicking it finishes.
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByText(/Done — all 4 reviews opened on WhatsApp/)).toBeInTheDocument();
+    expect(openSpy).toHaveBeenCalledTimes(4);
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText(/Done — all 4 reviews/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Share all 4 on WhatsApp' })).toBeInTheDocument();
+  } finally {
+    openSpy.mockRestore();
+  }
+});
+
+test('share-all button shows the filtered count and hides when nothing matches', async () => {
+  listCommunityReviews.mockResolvedValue([
+    posted('mth101','MTH101','midterm','MTH101 midterm review'),
+    posted('mth202','MTH202','midterm','MTH202 midterm review'),
+    posted('mth601','MTH601','finalterm','MTH601 finalterm review'),
+  ]);
+  listLegacyReviews.mockResolvedValue([
+    posted('cs101','CS101','midterm','CS101 midterm review'),
+  ]);
+  render(<ExamPaperCommunity user={null} subject="MTH101" term="midterm"/>);
+  expect(await screen.findByText('MTH101 midterm review')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Share all 4 on WhatsApp' })).toBeInTheDocument();
+  const controls = screen.getByRole('group',{name:'Find paper reviews'});
+  fireEvent.change(within(controls).getByLabelText('Course code'),{target:{value:'MTH'}});
+  expect(screen.getByRole('button', { name: 'Share all 3 on WhatsApp' })).toBeInTheDocument();
+  fireEvent.change(within(controls).getByLabelText('Course code'),{target:{value:'BIO'}});
+  expect(screen.queryByRole('button', { name: /Share all \d+ on WhatsApp/ })).not.toBeInTheDocument();
+});
+
+test('stopping a share queue closes the panel without opening more reviews', async () => {
+  listCommunityReviews.mockResolvedValue([
+    posted('mth101','MTH101','midterm','MTH101 midterm review'),
+    posted('mth202','MTH202','midterm','MTH202 midterm review'),
+  ]);
+  listLegacyReviews.mockResolvedValue([]);
+  const openSpy = jest.spyOn(window, 'open').mockImplementation(() => ({}));
+  try {
+    render(<ExamPaperCommunity user={null} subject="MTH101" term="midterm"/>);
+    expect(await screen.findByText('MTH101 midterm review')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Share all 2 on WhatsApp' }));
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(screen.queryByText(/Review 1 of 2/)).not.toBeInTheDocument();
+    expect(openSpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Share all 2 on WhatsApp' })).toBeInTheDocument();
+  } finally {
+    openSpy.mockRestore();
+  }
 });
 
 test('a previous private submission is visible only to its signed-in author, and never public by default', async () => {
