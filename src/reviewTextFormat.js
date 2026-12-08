@@ -49,6 +49,8 @@ const SECTION_DEFS = [
   { pattern: /^objective\s+part$/i, title: 'Objective' },
   { pattern: /^short\s+questions?$/i, title: 'Short Questions' },
   { pattern: /^long\s+questions?$/i, title: 'Long Questions' },
+  // "Detailed question" is the long-question label in some papers.
+  { pattern: /^detailed\s+questions?$/i, title: 'Long Questions' },
   { pattern: /^short\s+qs?$/i, title: 'Short Questions' },
   { pattern: /^long\s+qs?$/i, title: 'Long Questions' },
   { pattern: /^short$/i, title: 'Short Questions' },
@@ -73,7 +75,7 @@ const canonicalTitle = (raw) => {
 // title (with an optional ":"). "MCQs: From Handouts & Files." is a header
 // with prose content; "the mcqs were easy" is not a header.
 function nextColonHeader(s) {
-  const re = /(MCQs?|Objective Part|Subjective Part|Objectives?|Subjective|Short\s+Questions?|Long\s+Questions?|Short\s+Qs?|Long\s+Qs?|Short|Long|S\/Q|L\/Q|S\.Qs?|L\.Q)\s*:/gi;
+  const re = /(MCQs?|Objective Part|Subjective Part|Objectives?|Subjective|Short\s+Questions?|Long\s+Questions?|Detailed\s+Questions?|Short\s+Qs?|Long\s+Qs?|Short|Long|S\/Q|L\/Q|S\.Qs?|L\.Q)\s*:/gi;
   for (const m of s.matchAll(re)) {
     const before = s.slice(0, m.index);
     if (m.index === 0 || /[.!?]["')\]\p{Extended_Pictographic}]?\s+$/u.test(before)) {
@@ -128,7 +130,12 @@ function splitSections(text) {
     current = { title, text: '' };
   };
   for (const line of text.split('\n')) {
-    const bare = line.trim().match(/^(MCQs?|Objective Part|Subjective Part|Objectives?|Subjective|Short\s+Questions?|Long\s+Questions?|Short\s+Qs?|Long\s+Qs?|Short|Long|S\/Q|L\/Q|S\.Qs?|L\.Q|SQ|LQ)\s*\.?\s*:?\s*$/i);
+    // Markdown-bold/italic labels ("**Short Questions:**", "*Short
+    // question*", "*Detailed question*") are section labels too — strip
+    // the asterisks before matching. A line that is only a label never
+    // becomes a section ("*Important Topics*" is not a section title).
+    const deStarred = line.trim().replace(/^\*+/, '').replace(/\*+$/, '').trim();
+    const bare = deStarred.match(/^(MCQs?|Objective Part|Subjective Part|Objectives?|Subjective|Short\s+Questions?|Long\s+Questions?|Detailed\s+Questions?|Short\s+Qs?|Long\s+Qs?|Short|Long|S\/Q|L\/Q|S\.Qs?|L\.Q|SQ|LQ)\s*\.?\s*:?\s*$/i);
     if (bare) { startSection(canonicalTitle(bare[1])); continue; }
     let rest = line;
     for (;;) {
@@ -158,8 +165,13 @@ function splitSections(text) {
 // space after it: a rejected candidate such as "(6)" must not swallow the
 // separator the next real marker ("2 Assalam") needs. The "1-" form
 // ("1- level order traversal 2- array ...") and the spaced "1 )" form
-// ("1 )backup types 2) actively ...") are the same typo variants.
-const MARKER_RE = /(^|[\s(])(Q\.?\s*)?(\d{1,2})([.):]|-\s+|\s+[.):]|\s+-\s+|\s+)(?=\s*[A-Za-z"'(0-9])/g;
+// ("1 )backup types 2) actively ...") are the same typo variants. A bare
+// "-" with no space ("1-Normative 2-Positive ... 14-law of demand") is
+// the same dash separator glued to the title — it is a marker only at a
+// line start (see findMarkers), so mid-line ranges ("5-6 MCQs") and
+// hyphenated words ("1-day shipping") never qualify. An item may start
+// with "~" ("2. ~p implies q") or "_" ("1._How biophysics...?_").
+const MARKER_RE = /(^|[\s(])(Q\.?\s*)?(\d{1,2})([.):]|-\s+|-(?=[A-Za-z"'(])|\s+[.):]|\s+-\s+|\s+)(?=\s*[A-Za-z"'(0-9_~])/g;
 
 function findMarkers(chunk) {
   const found = [];
@@ -170,12 +182,13 @@ function findMarkers(chunk) {
     const after = (rest.match(/^\s*(\S)/) || [])[1] || '';
     const afterText = rest.replace(/^\s+/, '');
     // A bare "N:" marker is a list item only when the item starts with a
-    // letter, quote or paren — never a digit, so times ("9:30 AM") and
-    // years ("1: 2026") never become items. ("Q1:" already allows ":".)
+    // letter, quote, paren or "~" — never a digit, so times ("9:30 AM")
+    // and years ("1: 2026") never become items. ("Q1:" already allows
+    // ":".)
     // The separator may carry a space ("1 : method"), so compare trimmed.
     // A single digit followed by a space and a letter ("1 : 5 disadvantage
     // of Diversity?") is a real item start, not a time or a year.
-    if (sep.trim() === ':' && !q && !/^[A-Za-z"'(/]/.test(after) && !/^\d\s+[A-Za-z]/.test(afterText)) continue;
+    if (sep.trim() === ':' && !q && !/^[A-Za-z"'(/~]/.test(after) && !/^\d\s+[A-Za-z]/.test(afterText)) continue;
     // A spaced separator ("1 )") is a typo variant of a single-digit item
     // number. "10 )" inside "( base 10 )notation" is a parenthesised
     // number, not an item — two-digit numbers never take a spaced
@@ -199,7 +212,12 @@ function findMarkers(chunk) {
       if (m[1] === '(') continue;
       const restTrim = rest.replace(/^\s+/, '');
       if (sep.trim() === '.') {
-        if (!/^\d+\s+[A-Za-z]/.test(restTrim)) continue;
+        // A digit-start item may be a range ("5–7 MCQs", "5-6 questions")
+        // or a percentage ("100% conceptual paper") — neither is a
+        // decimal, so neither blocks the run.
+        if (!/^\d+\s+[A-Za-z]/.test(restTrim)
+          && !/^\d+[–—-]\d+\s+[A-Za-z]/.test(restTrim)
+          && !/^\d+%\s+[A-Za-z]/.test(restTrim)) continue;
       } else {
         if (![')', ':', '-'].includes(sep.trim())) continue;
         if (!/^\d+(?:[\s/]|$)/.test(restTrim)) continue;
@@ -208,8 +226,13 @@ function findMarkers(chunk) {
     // A parenthesised marker "(1) Memorandum" starts at the "(" itself,
     // so the "(" does not dangle at the end of the preceding paragraph or
     // item — the list item is "Memorandum ...", not "( Memorandum ...".
+    const pos = m[1] === '(' ? m.index : m.index + m[1].length;
+    // A bare "-" separator ("1-Normative", "14-law of demand") is a list
+    // marker only at a line start — mid-line "5-6" ranges and hyphenated
+    // words ("1-day shipping") never qualify.
+    if (sep === '-' && !/(^|\n)\s*$/.test(chunk.slice(0, pos))) continue;
     found.push({
-      pos: m[1] === '(' ? m.index : m.index + m[1].length,
+      pos,
       end: m.index + m[0].length,
       q,
       num: Number(m[3]),
@@ -217,7 +240,17 @@ function findMarkers(chunk) {
       paren: m[1] === '(',
     });
   }
-  return found;
+  // A "Q1:" that directly follows its own numbered marker ("1. Q1: ...")
+  // is the item's content, not a new list marker — drop it so the
+  // numbered run survives ("1. Q1: ... 2. Q2: ..." is one list of 5,
+  // not five orphaned markers). Only when the two touch (whitespace
+  // only between them) and the numbers match.
+  return found.filter((mk, i) => {
+    if (!mk.q || i === 0) return true;
+    const prev = found[i - 1];
+    if (prev.q || prev.num !== mk.num) return true;
+    return !/^\s*$/.test(chunk.slice(prev.end, mk.pos));
+  });
 }
 
 function validRunStart(chunk, marker) {
@@ -298,6 +331,11 @@ function findListRuns(markers, chunk, allowSingle) {
 
 const collapseWhitespace = (s) => String(s || '').replace(/\s+/g, ' ').trim();
 
+// Markdown-italic wrap ("_How biophysics...?_") is markup, not words —
+// strip one leading and one trailing underscore when an item is wrapped
+// in both. A lone leading underscore ("_private variable") is content.
+const stripItalicWrap = (s) => (s.length > 2 && s.startsWith('_') && s.endsWith('_') ? s.slice(1, -1) : s);
+
 // A run of bare "Q." markers ("Q. List the four types of individual
 // rational decision making model. Q. Characteristics of structured
 // decision-making. Q. A parcel company ... Q. A company has many
@@ -338,7 +376,7 @@ function splitQItems(chunk) {
   }
   const items = markers.map((mk, i) => {
     const end = i + 1 < markers.length ? markers[i + 1].pos : cutEnd;
-    return collapseWhitespace(chunk.slice(mk.end, end));
+    return stripItalicWrap(collapseWhitespace(chunk.slice(mk.end, end)));
   });
   blocks.push({ kind: 'list', start: 1, q: true, items });
   const tail = chunk.slice(cutEnd).trim();
@@ -384,8 +422,26 @@ function splitNumberedLists(chunk, allowSingle = false) {
     const nextIdx = markers.findIndex(m => m.pos > lastMarker.pos && !dropped.has(m.pos));
     const nextPos = nextIdx === -1 ? chunk.length : markers[nextIdx].pos;
     const restAfterLast = chunk.slice(lastMarker.end);
-    const blank = restAfterLast.search(/\n\s*\n/);
-    const lastEnd = Math.min(nextPos, blank === -1 ? chunk.length : lastMarker.end + blank);
+    // The last item ends at a blank line — unless the lines after it are
+    // the item's own options ("· A) ...") or its answer ("Answer: B"),
+    // which belong to the item ("Q14. ...\n\n· A) Condition\n... Answer:
+    // C" is one item, not a question plus a dangling paragraph).
+    let lastEnd = nextPos;
+    let searchFrom = 0;
+    for (;;) {
+      const rel = restAfterLast.slice(searchFrom).search(/\n\s*\n/);
+      if (rel === -1) break;
+      const absPos = lastMarker.end + searchFrom + rel;
+      if (absPos >= nextPos) break;
+      const after = restAfterLast.slice(searchFrom + rel).replace(/^\s+/, '');
+      const nextLine = after.split('\n')[0] || '';
+      if (/^[·•]/.test(nextLine) || /^\*\s/.test(nextLine) || /^-\s/.test(nextLine) || /^Answer\s*:/i.test(nextLine)) {
+        searchFrom = searchFrom + rel + 1;
+        continue;
+      }
+      lastEnd = absPos;
+      break;
+    }
     // A trailing note ("Tip: ...", "Note: ...") after the last item is a
     // closing paragraph, not part of the last question — cut the item at
     // the label so the note becomes trailing prose.
@@ -409,9 +465,21 @@ function splitNumberedLists(chunk, allowSingle = false) {
         if (tailLabelPos > lastMarker.end && tailLabelPos < cutEnd) cutEnd = tailLabelPos;
       }
     }
+    // The last item also ends at a line break when the item already ends
+    // with a sentence terminator and the next line starts a new sentence
+    // ("4. _What is quasi-state equilibrium?_\nMcqs from handouts." —
+    // the "Mcqs..." line is trailing prose, not part of the question).
+    // A continuation line starting with an option ("· A) ..."), an answer
+    // ("Answer: B") or a lowercase word never cuts the item.
+    const itemSlice = chunk.slice(lastMarker.end, cutEnd);
+    const lineCut = itemSlice.match(/([.!?]["')\]_]?)\n\s*(?=[A-Z])(?!Answer\s*:)/);
+    if (lineCut) {
+      const cutPos = lastMarker.end + lineCut.index + lineCut[1].length;
+      if (cutPos > lastMarker.end && cutPos < cutEnd) cutEnd = cutPos;
+    }
     const items = run.map((marker, i) => {
       const end = i + 1 < run.length ? run[i + 1].pos : cutEnd;
-      return collapseWhitespace(chunk.slice(marker.end, end));
+      return stripItalicWrap(collapseWhitespace(chunk.slice(marker.end, end)));
     });
     blocks.push({ kind: 'list', start: run[0].num, q: run[0].q, items });
     cursor = cutEnd;
@@ -478,6 +546,60 @@ function matchQuestionHeading(line) {
   return m;
 }
 
+// A "Question no N:" heading is a whole line "Short Question no 1: ...",
+// "Short Q NO 1: ...", "Q no 2: ...", "long Q no 1 ..." — the same
+// question, labelled with "no" instead of a dash or colon. Each one is
+// a bold heading (the question text follows on the same line, verbatim).
+// The title is capped at 160 chars and must not contain another heading.
+const QUESTION_NO_HEADING_RE = /^(?:(Short|Long)\s+(?:Question|Q)\s+no|Q\s+no)\.?\s*(\d{1,2})\s*[:–—]?\s*(.+)$/i;
+
+function matchQuestionNoHeading(line) {
+  const m = line.match(QUESTION_NO_HEADING_RE);
+  if (!m) return null;
+  const title = m[3].trim();
+  if (!title || title.length > 160) return null;
+  if (/\b(Long|Short|MCQ|Q|Question)\s*\d{1,2}\s*[-–—:]/.test(title)) return null;
+  if (/\b(Long|Short)\s+(Question|Q)\s+no\.?\s*\d/i.test(title)) return null;
+  return m;
+}
+
+// A "SECTION A:" heading is a whole line "SECTION A: MULTIPLE CHOICE
+// QUESTIONS (14 Marks)" — the paper's own section divider. Capped at 160
+// chars so a run-on line never swallows the whole review.
+const SECTION_HEADING_RE = /^SECTION\s+[A-Z]\s*:.*$/i;
+
+function matchSectionHeading(line) {
+  return line.length <= 160 && SECTION_HEADING_RE.test(line);
+}
+
+// A blank line ends the current plain run — UNLESS the run is a list in
+// progress AND the next content line continues it. A run is in progress
+// when the chunk holds a run-start marker; it continues when the next
+// line is the next consecutive item number ("Q13. ...\n\nQ14. ..."), or
+// the current item's options ("· A) ...") / answer ("Answer: B"). A bare
+// line-start marker alone is NOT evidence: validRunStart accepts any
+// marker at a line start, so a date ("29 December 1930.", "8 August
+// 1942") inside prose would otherwise glue two paragraphs into one
+// chunk that forms no list at all — and a blank line before a NEW list
+// ("*ENG 512 ...\n\n1. *Collective Language Aspects*") flushes the
+// header first. Plain prose ("Para one.\n\nPara two.") still splits,
+// and decimals ("2.5 and 3.5") never start a list.
+function plainRunContinues(plainLines, allLines, blankIdx) {
+  const chunk = plainLines.join('\n');
+  const run = findMarkers(chunk).filter((m) => validRunStart(chunk, m));
+  if (!run.length) return false;
+  const last = run[run.length - 1];
+  for (let j = blankIdx + 1; j < allLines.length; j++) {
+    const t = allLines[j].trim();
+    if (!t || /^-{3,}\s*$/.test(t)) continue;
+    if (/^[·•]/.test(t) || /^\*\s/.test(t) || /^-\s/.test(t) || /^Answer\s*:/i.test(t)) return true;
+    const nextMarkers = findMarkers(t);
+    if (nextMarkers.length && nextMarkers[0].pos === 0 && nextMarkers[0].num === last.num + 1) return true;
+    return false;
+  }
+  return false;
+}
+
 // Line pass over one section segment. Returns flat items:
 //   { kind: 'paragraph'|'list'|'bullets', ... }  (as before)
 //   { kind: 'heading', text }                    ("Long 1 - ..." / "Second Review - ...")
@@ -494,13 +616,28 @@ function splitStructuredLines(text, allowSingle) {
   };
   const flushBullets = () => {
     if (!bullets.length) return;
-    items.push({ kind: 'bullets', items: bullets });
+    // A run needs at least 2 items — a single bullet line stays prose,
+    // with its marker intact ("• One bullet only, no run.").
+    if (bullets.length === 1) {
+      items.push({ kind: 'paragraph', text: bullets[0].raw });
+    } else {
+      items.push({ kind: 'bullets', items: bullets.map((b) => b.item) });
+    }
     bullets = [];
   };
-  for (const line of String(text || '').split('\n')) {
+  const lines = String(text || '').split('\n');
+  for (let li = 0; li < lines.length; li++) {
+    const line = lines[li];
     const trimmed = line.trim();
-    if (!trimmed) { flushPlain(); flushBullets(); continue; }
-    if (matchQuestionHeading(trimmed) || SECOND_REVIEW_HEADING_RE.test(trimmed)) {
+    if (!trimmed) {
+      if (plain.length && plainRunContinues(plain, lines, li)) { plain.push(line); continue; }
+      flushPlain(); flushBullets(); continue;
+    }
+    // A "---" rule line is a separator, not content — drop it (it is not
+    // a word). Dropping it keeps a "Q1. ... --- Q2. ..." run in one
+    // plain chunk instead of leaving "---" at the end of an item.
+    if (/^-{3,}\s*$/.test(trimmed)) continue;
+    if (matchQuestionHeading(trimmed) || matchQuestionNoHeading(trimmed) || SECOND_REVIEW_HEADING_RE.test(trimmed) || matchSectionHeading(trimmed)) {
       flushPlain(); flushBullets();
       items.push({ kind: 'heading', text: trimmed });
       continue;
@@ -508,6 +645,23 @@ function splitStructuredLines(text, allowSingle) {
     if (ADDITIONAL_SECTION_RE.test(trimmed)) {
       flushPlain(); flushBullets();
       items.push({ kind: 'sectionStart', title: trimmed });
+      continue;
+    }
+    // A "•" bullet line ("• Which Boolean operation...?", "•BONIC, MIDI,
+    // SDXC abbreviation.") is a bullet with or without a space after the
+    // bullet character. ("· A) ..." middle-dot options are NOT bullets —
+    // they stay inside their "Q1." item.)
+    if (/^•\s*\S/.test(trimmed)) {
+      flushPlain();
+      bullets.push({ item: trimmed.replace(/^•\s*/, ''), raw: trimmed });
+      continue;
+    }
+    // A "* " asterisk bullet line ("* TWAIN ki full form wala MCQ.") is
+    // a bullet. ("*Short question*" has no space after the asterisk, so
+    // it is a section label, not a bullet.)
+    if (/^\*\s+[A-Za-z"'(]/.test(trimmed)) {
+      flushPlain();
+      bullets.push({ item: trimmed.replace(/^\*\s+/, ''), raw: trimmed });
       continue;
     }
     if (DASH_BULLET_RE.test(trimmed) && !isMathDashLine(trimmed)) {
@@ -518,7 +672,7 @@ function splitStructuredLines(text, allowSingle) {
       // with a sentence word, not a bare identifier followed by an
       // operator.
       flushPlain();
-      bullets.push(trimmed.replace(/^-\s+/, ''));
+      bullets.push({ item: trimmed.replace(/^-\s+/, ''), raw: trimmed });
       continue;
     }
     flushBullets();
@@ -532,54 +686,83 @@ function splitStructuredLines(text, allowSingle) {
 export function formatReviewBlocks(value) {
   const text = String(value || '').replace(/\r\n?/g, '\n').trim();
   if (!text) return [];
-  // Multiline code blocks (```) must keep their original indentation —
-  // never split a list inside code.
-  if (text.includes('```')) return [{ kind: 'paragraph', text }];
   const blocks = [];
   let open = null; // currently open "Additional answers" section
   const pushBlock = (b) => { if (open) open.blocks.push(b); else blocks.push(b); };
   const closeOpen = () => { if (open) { blocks.push(open); open = null; } };
-  for (const seg of splitSections(text)) {
-    const items = splitStructuredLines(seg.text, seg.title != null);
-    if (seg.title == null) {
+  // One non-code chunk through the section/line pipeline.
+  const processChunk = (chunk) => {
+    for (const seg of splitSections(chunk)) {
+      const items = splitStructuredLines(seg.text, seg.title != null);
+      if (seg.title == null) {
+        for (const item of items) {
+          if (item.kind === 'sectionStart') {
+            closeOpen();
+            open = { kind: 'section', title: item.title, blocks: [] };
+            continue;
+          }
+          pushBlock(item);
+        }
+        continue;
+      }
+      // Inside a labelled section a lone "1. ..." is unambiguously a list item.
+      // An MCQs section with no numbered items is usually one
+      // fill-in-the-blank stem per sentence — show it as bullets, not a blob.
+      if (seg.title === 'MCQs' && items.length === 1 && items[0].kind === 'paragraph') {
+        const sentences = splitMcqSentences(items[0].text);
+        if (sentences && sentences.length >= 2) {
+          closeOpen();
+          blocks.push({ kind: 'section', title: seg.title, blocks: [{ kind: 'bullets', items: sentences }] });
+          continue;
+        }
+      }
+      // A labelled section may still hold question headings / dash bullets
+      // (a solved paper filed under "Short Questions:") — wrap the line-pass
+      // result in the labelled section. A sectionStart inside it breaks out
+      // into its own section.
+      let section = { kind: 'section', title: seg.title, blocks: [] };
       for (const item of items) {
         if (item.kind === 'sectionStart') {
+          if (section.blocks.length) blocks.push(section);
+          section = null;
           closeOpen();
           open = { kind: 'section', title: item.title, blocks: [] };
           continue;
         }
-        pushBlock(item);
+        if (section) section.blocks.push(item);
+        else pushBlock(item);
       }
-      continue;
+      if (section && section.blocks.length) blocks.push(section);
     }
-    // Inside a labelled section a lone "1. ..." is unambiguously a list item.
-    // An MCQs section with no numbered items is usually one
-    // fill-in-the-blank stem per sentence — show it as bullets, not a blob.
-    if (seg.title === 'MCQs' && items.length === 1 && items[0].kind === 'paragraph') {
-      const sentences = splitMcqSentences(items[0].text);
-      if (sentences && sentences.length >= 2) {
-        closeOpen();
-        blocks.push({ kind: 'section', title: seg.title, blocks: [{ kind: 'bullets', items: sentences }] });
+  };
+  if (!text.includes('```')) {
+    processChunk(text);
+  } else {
+    // Multiline code blocks (```) must keep their original indentation —
+    // never split a list inside code. Split the text on fence lines:
+    // code segments render verbatim as paragraphs, non-code segments go
+    // through the normal pipeline. Fence lines themselves are not shown.
+    // A single-backtick line ("`cpp") is not a fence. An unclosed fence
+    // leaves the rest as code (verbatim), never list-split.
+    const lines = text.split('\n');
+    let buf = [];
+    let inCode = false;
+    const flushBuf = () => {
+      const chunk = buf.join('\n').trim();
+      buf = [];
+      if (!chunk) return;
+      if (inCode) pushBlock({ kind: 'paragraph', text: chunk });
+      else processChunk(chunk);
+    };
+    for (const line of lines) {
+      if (line.trim().startsWith('```')) {
+        flushBuf();
+        inCode = !inCode;
         continue;
       }
+      buf.push(line);
     }
-    // A labelled section may still hold question headings / dash bullets
-    // (a solved paper filed under "Short Questions:") — wrap the line-pass
-    // result in the labelled section. A sectionStart inside it breaks out
-    // into its own section.
-    let section = { kind: 'section', title: seg.title, blocks: [] };
-    for (const item of items) {
-      if (item.kind === 'sectionStart') {
-        if (section.blocks.length) blocks.push(section);
-        section = null;
-        closeOpen();
-        open = { kind: 'section', title: item.title, blocks: [] };
-        continue;
-      }
-      if (section) section.blocks.push(item);
-      else pushBlock(item);
-    }
-    if (section && section.blocks.length) blocks.push(section);
+    flushBuf();
   }
   closeOpen();
   return blocks;

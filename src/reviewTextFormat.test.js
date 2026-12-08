@@ -102,9 +102,16 @@ test('unparseable, empty and code-fenced text renders as-is', () => {
   expect(formatReviewBlocks('')).toEqual([]);
   expect(formatReviewBlocks(null)).toEqual([]);
   expect(formatReviewText('')).toBe('');
+  // Code inside fences is never list-split — but the fence lines
+  // themselves are not shown, and text outside the fences still formats.
   const code = '```\n1. a\n2. b\n```';
-  expect(formatReviewBlocks(code)).toEqual([{ kind: 'paragraph', text: code }]);
-  expect(formatReviewText(code)).toBe(code);
+  expect(formatReviewBlocks(code)).toEqual([{ kind: 'paragraph', text: '1. a\n2. b' }]);
+  expect(formatReviewText(code)).toBe('1. a\n2. b');
+  const mixed = 'Q1. First question\nQ2. Second question\n\n```cpp\nint x = 1;\ncout << x;\n```\n\nQ3. Third question\nQ4. Fourth question';
+  const mixedBlocks = formatReviewBlocks(mixed);
+  expect(mixedBlocks[0]).toEqual({ kind: 'list', start: 1, q: true, items: ['First question', 'Second question'] });
+  expect(mixedBlocks[1]).toEqual({ kind: 'paragraph', text: 'int x = 1;\ncout << x;' });
+  expect(mixedBlocks[2]).toEqual({ kind: 'list', start: 3, q: true, items: ['Third question', 'Fourth question'] });
 });
 
 test('stripReviewLeadIns still strips only leading Paper Content / Topics lines', () => {
@@ -755,5 +762,288 @@ test('a "." item may start with a count ("3. 5 C"), but a decimal never splits',
   ]);
   expect(formatReviewBlocks('Paper started at 1: 2026 results were out.')).toEqual([
     { kind: 'paragraph', text: 'Paper started at 1: 2026 results were out.' },
+  ]);
+});
+
+// Round 5 (Boss order "1600 plus hn SB kro", 2026-12-08): the full audit of
+// all 1,641 live reviews found real formatter gaps in 8 shapes (G1-G8) —
+// the other raw rows are prose by design. Each shape gets a fixture below
+// using the audit's verbatim stored texts (~/workspace/paper-audit/).
+
+test('G1: "Question no N:" markers become bold headings, restarting per section', () => {
+  const cs304 = `80% mcqs from files mostly mcqs from lecture no 5 and 6
+Short question no 1 : coding setter aur getter function
+Short Question no 2: Which type of  relation between class A and class B
+Long question no 1: draw class shapes with generalized
+Long question no 2: write code`;
+  expect(formatReviewBlocks(cs304)).toEqual([
+    { kind: 'paragraph', text: '80% mcqs from files mostly mcqs from lecture no 5 and 6' },
+    { kind: 'heading', text: 'Short question no 1 : coding setter aur getter function' },
+    { kind: 'heading', text: 'Short Question no 2: Which type of  relation between class A and class B' },
+    { kind: 'heading', text: 'Long question no 1: draw class shapes with generalized' },
+    { kind: 'heading', text: 'Long question no 2: write code' },
+  ]);
+  // Bare "Q no N:" / "Long Q NO N:" variants (ENG201, 2026-06-04).
+  const eng201 = 'Long Q NO 1: first long\nLong Q NO 2: second long\nQ no 2: second short';
+  const engBlocks = formatReviewBlocks(eng201);
+  expect(engBlocks.map((b) => b.kind)).toEqual(['heading', 'heading', 'heading']);
+  expect(engBlocks.map((b) => b.text)).toEqual([
+    'Long Q NO 1: first long', 'Long Q NO 2: second long', 'Q no 2: second short',
+  ]);
+});
+
+test('G2: digit-start items (ranges, percentages, "Q1:" inside) still form a run', () => {
+  expect(formatReviewBlocks('1. Only 5–6 MCQs came from MS Word and Excel.\n2. 5–7 MCQs were to-the-point from handouts.\n3. Rest of the paper was conceptual.')).toEqual([
+    { kind: 'list', start: 1, q: false, items: [
+      'Only 5–6 MCQs came from MS Word and Excel.',
+      '5–7 MCQs were to-the-point from handouts.',
+      'Rest of the paper was conceptual.',
+    ] },
+  ]);
+  expect(formatReviewBlocks('1. 100% conceptual paper; no MCQ from any file; mostly situational questions.\n2. Topics: goals theory, functional operations, Maslow hierarchy, MBO, SWOT, star/cash cow/question mark/dog, transactional leader, transformational leadership, visionary, realistic.')).toEqual([
+    { kind: 'list', start: 1, q: false, items: [
+      '100% conceptual paper; no MCQ from any file; mostly situational questions.',
+      'Topics: goals theory, functional operations, Maslow hierarchy, MBO, SWOT, star/cash cow/question mark/dog, transactional leader, transformational leadership, visionary, realistic.',
+    ] },
+  ]);
+  // "1. Q1: ..." must not duplicate the Q1: prefix (MGT501, 2025-12-13).
+  const mgt501 = formatReviewBlocks('1. Q1: How does identification information in job description ensure equal employment opportunities (EEO)?\n2. Q2: Why do organizations choose to downsize employees?\n3. Q3: Important mission statement for strategic HRM?\n4. Q4: Explain briefly Hawthorne study?\n5. MCQs were easy.');
+  expect(mgt501).toEqual([
+    { kind: 'list', start: 1, q: false, items: [
+      'Q1: How does identification information in job description ensure equal employment opportunities (EEO)?',
+      'Q2: Why do organizations choose to downsize employees?',
+      'Q3: Important mission statement for strategic HRM?',
+      'Q4: Explain briefly Hawthorne study?',
+      'MCQs were easy.',
+    ] },
+  ]);
+  expect(formatReviewText('1. Q1: First?\n2. Q2: Second?')).toBe('1. Q1: First?\n2. Q2: Second?');
+});
+
+test('G3: "N-Title" dash runs without spaces become numbered lists, restarting', () => {
+  const eco302 = `1-Normative
+2-Positive
+3-PCC
+4-Inferior good slope
+5-Budget Line slope
+6-Quantity Supplied 
+7-Capitalism 
+8-Capitalism
+9-Socialism
+10-MRS
+11-Utility
+12- iso-cost
+13-iso-quant
+14-law of demand 
+1-Define Market curve (3 marks)
+2-difference b/w cross elasticity and Income elasticity (3 marks)
+1-Arc elasticity calculation (5 marks)
+2-Income effect (5 marks)`;
+  expect(formatReviewBlocks(eco302)).toEqual([
+    { kind: 'list', start: 1, q: false, items: [
+      'Normative', 'Positive', 'PCC', 'Inferior good slope', 'Budget Line slope',
+      'Quantity Supplied', 'Capitalism', 'Capitalism', 'Socialism', 'MRS',
+      'Utility', 'iso-cost', 'iso-quant', 'law of demand',
+    ] },
+    { kind: 'list', start: 1, q: false, items: [
+      'Define Market curve (3 marks)',
+      'difference b/w cross elasticity and Income elasticity (3 marks)',
+    ] },
+    { kind: 'list', start: 1, q: false, items: [
+      'Arc elasticity calculation (5 marks)', 'Income effect (5 marks)',
+    ] },
+  ]);
+  expect(formatReviewBlocks(`1-Graham bell, telephone's drawbacks 
+2-Cultural effect in communication 
+3- Lasswell model 5 stages
+4-Polarization (scenario based)`)).toEqual([
+    { kind: 'list', start: 1, q: false, items: [
+      "Graham bell, telephone's drawbacks",
+      'Cultural effect in communication',
+      'Lasswell model 5 stages',
+      'Polarization (scenario based)',
+    ] },
+  ]);
+  // A single "N-Title" line stays prose; a dash in the middle of a
+  // sentence is not a marker.
+  expect(formatReviewBlocks('1-Define Market curve (3 marks)')).toEqual([
+    { kind: 'paragraph', text: '1-Define Market curve (3 marks)' },
+  ]);
+});
+
+test('G4: "QN." markers + "SECTION A:" + code fences format around the code', () => {
+  const paper = `SECTION A: MULTIPLE CHOICE QUESTIONS (14 Marks)
+Choose the correct option. Each question carries 1 mark.
+Q1. Which operator is used to get the address of a variable?
+· A) * · B) & · C) && · D) || Answer: B
+Q2. In a flowchart, which symbol represents a process?
+· A) Oval · B) Diamond · C) Rectangle · D) Parallelogram Answer: C
+Q3. What is the output of the following code?
+\`\`\`cpp
+char str[] = "welcome";
+cout << strchr(str, 'c');
+\`\`\`
+· A) welcome · B) come · C) wel · D) c Answer: B
+Q4. What is a logical error in a program?
+· A) Program does not compile · B) Program crashes during execution · C) Program runs but produces wrong output · D) Missing semicolon Answer: C
+Q5. In a for loop, which part is executed first?
+· A) Condition · B) Increment · C) Initialization · D) Loop body Answer: C`;
+  expect(formatReviewBlocks(paper)).toEqual([
+    { kind: 'heading', text: 'SECTION A: MULTIPLE CHOICE QUESTIONS (14 Marks)' },
+    { kind: 'paragraph', text: 'Choose the correct option. Each question carries 1 mark.' },
+    { kind: 'list', start: 1, q: true, items: [
+      'Which operator is used to get the address of a variable? · A) * · B) & · C) && · D) || Answer: B',
+      'In a flowchart, which symbol represents a process? · A) Oval · B) Diamond · C) Rectangle · D) Parallelogram Answer: C',
+      'What is the output of the following code?',
+    ] },
+    { kind: 'paragraph', text: 'char str[] = "welcome";\ncout << strchr(str, \'c\');' },
+    { kind: 'paragraph', text: '· A) welcome · B) come · C) wel · D) c Answer: B' },
+    { kind: 'list', start: 4, q: true, items: [
+      'What is a logical error in a program? · A) Program does not compile · B) Program crashes during execution · C) Program runs but produces wrong output · D) Missing semicolon Answer: C',
+      'In a for loop, which part is executed first? · A) Condition · B) Increment · C) Initialization · D) Loop body Answer: C',
+    ] },
+  ]);
+});
+
+test('G5: "•" bullet runs become real bullets, with or without a space', () => {
+  const cs101 = `• Which Boolean operation produces the output as 1 when both inputs are 1?
+• 0011 + 0010 = ?
+• If you want to search for an exact phrase on Google, then enclose it in?
+Overall paper easy tha, handouts se hi aaya tha.`;
+  expect(formatReviewBlocks(cs101)).toEqual([
+    { kind: 'bullets', items: [
+      'Which Boolean operation produces the output as 1 when both inputs are 1?',
+      '0011 + 0010 = ?',
+      'If you want to search for an exact phrase on Google, then enclose it in?',
+    ] },
+    { kind: 'paragraph', text: 'Overall paper easy tha, handouts se hi aaya tha.' },
+  ]);
+  const eng101 = `•Skinning aur Scamming ka difference yaad rkhein 2 Mcqs is mein sy thy
+•Relation between reading speed and reading comprehension
+•Comparative aur superlative degree ko aik Baar bss dekh Lena
+•Present participle aur past participle yeh bhi smjh Lena 2 Mcqs isky thy
+•4 Mcqs facts and opinions ky ay thy
+•Easy paper tha Jo Vu toolkit KY Mcqs Hein woh parh Lena in mein sy bhi Aya tha`;
+  expect(formatReviewBlocks(eng101)).toEqual([
+    { kind: 'bullets', items: [
+      'Skinning aur Scamming ka difference yaad rkhein 2 Mcqs is mein sy thy',
+      'Relation between reading speed and reading comprehension',
+      'Comparative aur superlative degree ko aik Baar bss dekh Lena',
+      'Present participle aur past participle yeh bhi smjh Lena 2 Mcqs isky thy',
+      '4 Mcqs facts and opinions ky ay thy',
+      'Easy paper tha Jo Vu toolkit KY Mcqs Hein woh parh Lena in mein sy bhi Aya tha',
+    ] },
+  ]);
+  // A single "•" line stays prose.
+  expect(formatReviewBlocks('• One bullet only, no run.')).toEqual([
+    { kind: 'paragraph', text: '• One bullet only, no run.' },
+  ]);
+});
+
+test('G6: "N._" markers + "*Short question*" / "*Detailed question*" labels', () => {
+  const bio503 = `*bio503*  *time:5:45pm*
+Date: June 1,2026
+*Short question*
+1._How biophysics is essential to progress in biology?_
+2._Adp+pi=?_ 
+*Detailed question*
+3. _D/f b/w renewable and nonrenewable energy?_
+4. _What is quasi-state equilibrium?_
+Mcqs from handouts.
+_Kashuf naqvi_✨`;
+  expect(formatReviewBlocks(bio503)).toEqual([
+    { kind: 'paragraph', text: '*bio503*  *time:5:45pm*\nDate: June 1,2026' },
+    { kind: 'section', title: 'Short Questions', blocks: [
+      { kind: 'list', start: 1, q: false, items: [
+        'How biophysics is essential to progress in biology?',
+        'Adp+pi=?',
+      ] },
+    ] },
+    { kind: 'section', title: 'Long Questions', blocks: [
+      { kind: 'list', start: 3, q: false, items: [
+        'D/f b/w renewable and nonrenewable energy?',
+        'What is quasi-state equilibrium?',
+      ] },
+      { kind: 'paragraph', text: 'Mcqs from handouts.\n_Kashuf naqvi_✨' },
+    ] },
+  ]);
+});
+
+test('G7: bare "1." on its own line + "3 ." spaced period still form a run', () => {
+  const mth202 = `Mcqs were very easy basic mcqs 
+3 to 4 mcqs Conjunction, disjunction and also the laws 
+Union and intersection sa related mcqs .. mean KY buht easy paper tha 
+Question:
+1.
+A-B solve kry
+A intersection B 
+2. ~p implies q
+    P ^ q find the truth value  if p and q both are false 
+3 . Transitive, reflexive and anti symmetric property sa related questions tha ( phi) ko prove krna tha ..
+AK question yad nhi muja .. paper buht easy tha 💫💫`;
+  const blocks = formatReviewBlocks(mth202);
+  expect(blocks).toHaveLength(3);
+  expect(blocks[0].kind).toBe('paragraph');
+  expect(blocks[0].text.endsWith('Question:')).toBe(true);
+  expect(blocks[1]).toEqual({ kind: 'list', start: 1, q: false, items: [
+    'A-B solve kry A intersection B',
+    '~p implies q P ^ q find the truth value if p and q both are false',
+    'Transitive, reflexive and anti symmetric property sa related questions tha ( phi) ko prove krna tha ..',
+  ] });
+  expect(blocks[2]).toEqual({ kind: 'paragraph', text: 'AK question yad nhi muja .. paper buht easy tha 💫💫' });
+});
+
+test('G8: markdown-bold "**Short Questions:**" + "* " bullets + code fences', () => {
+  const cs201 = `AOA Everyone,
+
+Aaj ka paper overall easy tha. MCQs zyada tar handouts se the aur 2-3 conceptual MCQs bhi aaye the.
+
+Yaad rehne wale MCQs:
+* TWAIN ki full form wala MCQ.
+* Ek MCQ mein code diya hua tha aur uski output poochi gayi thi.
+
+**Short Questions:**
+1. C/C++ ka program likhna tha jisme 10 integers ka array banana tha aur array mein se jo numbers 50 se bade aur 80 se chhote hon unhein screen par print karna tha.
+2. Ek code diya hua tha aur uski output batani thi:
+
+\`\`\`cpp
+int main() {
+    int num = 0;
+    while(num <= 3) {
+        if(num % 3 == 0)
+            cout << num * 3;
+        num++;
+    }
+    return 0;
+}
+\`\`\`
+
+**Long Questions:**
+1. Compiler aur Interpreter mein differences likhne thay.
+2. Ek aur code diya hua tha aur uski output batani thi (mere khayal mein output 0 thi).
+
+Best of Luck Everyone! 🤞`;
+  expect(formatReviewBlocks(cs201)).toEqual([
+    { kind: 'paragraph', text: 'AOA Everyone,' },
+    { kind: 'paragraph', text: 'Aaj ka paper overall easy tha. MCQs zyada tar handouts se the aur 2-3 conceptual MCQs bhi aaye the.' },
+    { kind: 'paragraph', text: 'Yaad rehne wale MCQs:' },
+    { kind: 'bullets', items: [
+      'TWAIN ki full form wala MCQ.',
+      'Ek MCQ mein code diya hua tha aur uski output poochi gayi thi.',
+    ] },
+    { kind: 'section', title: 'Short Questions', blocks: [
+      { kind: 'list', start: 1, q: false, items: [
+        'C/C++ ka program likhna tha jisme 10 integers ka array banana tha aur array mein se jo numbers 50 se bade aur 80 se chhote hon unhein screen par print karna tha.',
+        'Ek code diya hua tha aur uski output batani thi:',
+      ] },
+    ] },
+    { kind: 'paragraph', text: 'int main() {\n    int num = 0;\n    while(num <= 3) {\n        if(num % 3 == 0)\n            cout << num * 3;\n        num++;\n    }\n    return 0;\n}' },
+    { kind: 'section', title: 'Long Questions', blocks: [
+      { kind: 'list', start: 1, q: false, items: [
+        'Compiler aur Interpreter mein differences likhne thay.',
+        'Ek aur code diya hua tha aur uski output batani thi (mere khayal mein output 0 thi).',
+      ] },
+      { kind: 'paragraph', text: 'Best of Luck Everyone! 🤞' },
+    ] },
   ]);
 });
