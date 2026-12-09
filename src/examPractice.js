@@ -124,12 +124,19 @@ export function restoreAttemptIds(record, questions) {
   if (!saved?.length) return buildPracticeAttempt(questions); // existing v2 attempts retain original order
   const byId = new Map(questions.map(q=>[q.id,q]));
   const seenQuestions = new Set();
-  return [...new Set(saved.filter(id => typeof id === 'string' && available.has(id)))].filter(id => {
+  const restored = [...new Set(saved.filter(id => typeof id === 'string' && available.has(id)))].filter(id => {
     const key = dedupKey(byId.get(id));
     if (seenQuestions.has(key)) return false;
     seenQuestions.add(key);
     return true;
   });
+  // A saved attempt whose IDs match NO live question (bank re-imported with
+  // new IDs, e.g. after the Firestore -> Supabase move) must start a fresh
+  // attempt: returning [] made the practice page show "No questions found"
+  // even though the bank had loaded — CS615 Midterm showed 224 in the tab
+  // and "All available (224)" while play was 0/0.
+  if (!restored.length) return buildPracticeAttempt(questions);
+  return restored;
 }
 export function attemptMessage(score, answered, total = answered) {
   if (!answered) return 'Try again! Start with a few questions and build your confidence.';

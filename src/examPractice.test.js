@@ -98,6 +98,14 @@ test('legacy progress keeps deterministic source order and its stored answer sel
   expect(restoreAttemptIds({answers:{a:3}},src)).toEqual(['a','b','c']);
   expect(sanitizeProgress({answers:{a:3}},src).answers).toEqual({a:3});
 });
+test('a saved attempt whose IDs match no live question starts a fresh attempt instead of an empty one',()=>{
+  // CS615 Midterm, 2026-12-09: bank re-imported with new IDs left a stale
+  // saved attempt behind; restoring it to [] showed "No questions found"
+  // while the tab still showed 224 and the count dropdown "All available (224)".
+  const src=['a','b','c'].map(id=>make(id,'Some answer'));
+  expect(restoreAttemptIds({attemptIds:['old-1','old-2'],answers:{}},src)).toEqual(['a','b','c']);
+  expect(restoreAttemptIds({attemptIds:['old-1','old-2'],answers:{a:3}},src)).toEqual(['a','b','c']);
+});
 test('practice score follows stored source keys without falsely claiming independent verification',()=>{
   const source=[make('a','Uploaded answer'),make('b','Uploaded answer'),make('c','Uploaded answer')];
   expect(answerKeyStats(source,{a:3,b:0})).toMatchObject({score:1,answered:2,total:3,unanswered:1,sourceUnreviewed:2});
