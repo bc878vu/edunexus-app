@@ -93,3 +93,11 @@ main .max-w-3xl button { overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) {
   .edx-pro-ai *, .edx-admin-tabs * { animation: none !important; transition: none !important; }
 }
+
+/* Fixed page pill sits at top:136px on phones (batch 4, dashboard-enhancer)
+   and covers top page content — e.g. the CGPA banner's "percentage" at
+   390px. The pill is aria-hidden decoration, so hide it below 640px
+   instead of letting it overlap page text. */
+@media (max-width: 639px) {
+  .edx-page-pill { display: none !important; }
+}
