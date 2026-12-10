@@ -672,7 +672,7 @@ function ResourcePreview({ file, links, onClose }) {
       pdfMode === 'pdfjs' && isPdf ? <PdfJsPreview blob={pdfBlob} /> :
       <iframe className="ah-preview-frame" loading="lazy" title={'Preview of ' + nameOf(file)} src={frameUrl} sandbox={isVerifiedPdfBlob ? undefined : previewSandbox(links.kind)} referrerPolicy="no-referrer" />) :
       state !== 'loading' && <div className="ah-empty"><FileText size={26} /><p>{state === 'error' ? 'The file could not be previewed in this browser (possibly because of Storage CORS settings). Its download link remains available.' : 'Only known PDF and document hosts are previewed inside EduNexus. If the viewer cannot load, use the existing Download button to open the original file.'}</p></div>}
-    <div className="ah-preview-foot"><span>{ext} · {cut(file.subject, 50) || 'General'}</span>{isPdf && gviewSource && <button type="button" onClick={() => {
+    <div className="ah-preview-foot"><span>{ext} · {file.subject || 'General'}</span>{isPdf && gviewSource && <button type="button" onClick={() => {
       const order = ['blob', 'pdfjs', 'gview'];
       setViewerOverride(order[(order.indexOf(pdfMode) + 1) % order.length]);
     }} style={{ background: 'none', border: 0, padding: 0, color: '#6366f1', fontWeight: 700, cursor: 'pointer', fontSize: 'inherit', fontFamily: 'inherit' }}>{pdfMode === 'blob' ? 'Try PDF renderer' : pdfMode === 'pdfjs' ? 'Try Google viewer' : 'Try native viewer'}</button>}</div>
@@ -955,7 +955,7 @@ const ResourceCard = React.memo(function ResourceCard({ file, isAdmin, onDelete,
     <div className="ah-file-icon"><FileText size={22} /></div>
     <div className="ah-resource-content"><div className="ah-between ah-file-top"><h3>{title}</h3><span className="ah-chip">{extOf(file)}</span></div>
       <FileCardRating fileId={file.id} ratingAverage={file.ratingAverage} ratingCount={file.ratingCount} />
-      <p className="ah-meta">{cut(file.subject, 50) || 'General'}{dateOf(file) ? ' · Added ' + dateOf(file) : ''}</p>
+      <p className="ah-meta">{file.subject || 'General'}{dateOf(file) ? ' · Added ' + dateOf(file) : ''}</p>
       {file.description && <p className="ah-description">{cut(file.description, 320)}</p>}
       <div className="ah-actions">
         <button type="button" className="ah-secondary" disabled={!links.source} onClick={() => onPreview(file)}><BookOpen size={16} /> Preview</button>

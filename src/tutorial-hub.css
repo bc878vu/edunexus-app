@@ -18,3 +18,9 @@
 .edux-tutorial-bg{position:absolute!important;inset:0!important}
 .edux-tutorial-nav{display:none!important}
 .edux-tutorial-modal{z-index:100}
+
+/* Responsive fixes: long video source/file names pushed the footer link out
+   of the card; the footer now wraps and the name wraps anywhere. */
+.edux-video-footer{flex-wrap:wrap}
+.edux-video-footer small{min-width:0;overflow-wrap:anywhere}
+.edux-video-body h2{overflow-wrap:anywhere}

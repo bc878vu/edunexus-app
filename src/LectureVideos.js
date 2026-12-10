@@ -179,8 +179,8 @@ export default function LectureVideosSection({ theme }) {
           <span aria-hidden="true">{BANNER_TEXT.repeat(3)}</span>
         </span>
       </a>
-      <div className="flex items-end justify-between gap-4">
-        <div>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: accentColor }}>
             YouTube · EduNexus
           </p>
