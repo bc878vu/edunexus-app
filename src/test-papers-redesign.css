@@ -1666,3 +1666,37 @@ body:has(.edx-paper-runner) .edx-free-orb {
   color: #e9d5ff;
 }
 
+
+/* ---------- Layout fix (2026-12-10): full-width responsive page ----------
+   Boss's screenshot (desktop 1600px) showed two problems, both measured
+   live before this fix:
+   1. The page sat in a narrow 1100px column (`.edx-exam` max-width) inside
+      a 1280px <main>, leaving ~170px empty margins on each side.
+   2. Category cards were exactly at their 200px minimum (5 columns), so
+      the name column was only ~103px wide and "Mass Communication" was
+      clipped mid-word (scrollWidth 114 > clientWidth 103).
+   Fix: widen ONLY the Test Papers module (scoped with :has, so MCQ bank /
+   paper reviews keep their width), give category cards a roomy minimum
+   width, and let long names wrap instead of clipping. Layout/CSS only —
+   no markup or behaviour change. */
+main.max-w-7xl:has(.edx-paper-page) {
+  max-width: min(1440px, calc(100vw - 32px));
+}
+.edx-exam:has(.edx-paper-page) {
+  max-width: 100%;
+}
+.edx-paper-page .edx-paper-categories {
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  gap: 12px;
+}
+/* Never clip a category name mid-word: long words may break, and the
+   two-line clamp stays as the height guard. */
+.edx-paper-page .edx-paper-category-body strong {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  /* Swipe-row cards on phones: same roomy width so names fit there too. */
+  .edx-paper-page .edx-paper-category-card {
+    width: 240px;
+  }
+}
