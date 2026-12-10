@@ -52,8 +52,15 @@ export function subscribeTable({ table, filter, tag, onInvalidate, firebaseQuery
 export function subscribeRow({ table, id, onInvalidate, firebaseDocRef }) {
   const fire = () => { try { onInvalidate(); } catch (_) {} };
   if (USE_SUPABASE) {
+    // Same collision guard as subscribeTable above: Supabase reuses channel
+    // objects by topic name and throws if .on() is called on an
+    // already-subscribed channel. Two live subscribers to the same row
+    // (e.g. DashboardEnhancerSafe + AdminResourceManagerV2 both watching
+    // meta_docs/floatingHub on the admin route) crashed the whole React
+    // tree into a blank page; a unique suffix per subscription prevents it.
+    channelSeq += 1;
     const channel = supabase
-      .channel(`db-${table}-id-${String(id).slice(0, 40)}`)
+      .channel(`db-${table}-id-${String(id).slice(0, 40)}-${channelSeq}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table, filter: `id=eq.${id}` },
