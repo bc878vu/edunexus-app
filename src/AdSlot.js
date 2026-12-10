@@ -38,11 +38,14 @@ export default function AdSlot({ slot, format = 'auto', label = true, className 
 
   if (!ADS_ENABLED) return null;
 
+  // Fixed pixel widths overflow a 390px viewport (a 728px horizontal unit
+  // was clipped by the wrapper's overflow:hidden). Fluid width capped at
+  // the unit's intended size keeps the desktop size and fits phones.
   const styleMap = {
     auto: { display: 'block' },
-    rectangle: { display: 'inline-block', width: '336px', height: '280px' },
-    horizontal: { display: 'inline-block', width: '728px', height: '90px' },
-    vertical: { display: 'inline-block', width: '300px', height: '600px' },
+    rectangle: { display: 'inline-block', width: '100%', maxWidth: '336px', height: '280px' },
+    horizontal: { display: 'inline-block', width: '100%', maxWidth: '728px', height: '90px' },
+    vertical: { display: 'inline-block', width: '100%', maxWidth: '300px', height: '600px' },
   };
 
   return (

@@ -52,7 +52,7 @@
 .edx-bot-message.user a{color:#fff}
 .edx-bot-resources{margin-top:8px;display:grid;gap:7px;max-width:100%;padding:10px;background:#f5f6ff;border:1px solid #d7dcff;border-radius:11px}
 .edx-bot-resources>strong{font-size:.77rem;color:#3f3aa7}
-.edx-bot-resources>a{border:1px solid #e2e5f6;background:#fff;border-radius:8px;padding:8px 9px;display:flex;align-items:center;gap:7px;text-decoration:none;font-size:.77rem}
+.edx-bot-resources>a{border:1px solid #e2e5f6;background:#fff;border-radius:8px;padding:8px 9px;display:flex;align-items:center;gap:7px;text-decoration:none;font-size:.77rem;min-width:0;overflow-wrap:anywhere}
 .edx-bot-resources>a>svg:first-child{flex-shrink:0}
 .edx-bot-resize{position:absolute;bottom:0;right:0;height:27px;width:27px;touch-action:none;cursor:nwse-resize;z-index:2;border-bottom-right-radius:20px;background:linear-gradient(135deg,transparent 55%,#8b8ee4 56%,#8b8ee4 62%,transparent 63%,transparent 70%,#8b8ee4 71%,#8b8ee4 76%,transparent 77%)}
 .edx-bot-disclaimer{padding-right:32px}
@@ -66,4 +66,4 @@
 .edx-bot-web-actions>a:hover{background:#e0e7ff}
 .edx-bot-sources{margin-top:8px;display:grid;gap:4px;max-width:100%;padding:10px;background:#f5f6ff;border:1px solid #d7dcff;border-radius:11px}
 .edx-bot-sources>strong{font-size:.77rem;color:#3f3aa7}
-.edx-bot-sources>a{font-size:.77rem;color:#4338ca;text-decoration:none;display:flex;align-items:center;gap:5px}
+.edx-bot-sources>a{font-size:.77rem;color:#4338ca;text-decoration:none;display:flex;align-items:center;gap:5px;min-width:0;overflow-wrap:anywhere}

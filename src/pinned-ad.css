@@ -277,6 +277,11 @@
   .edx-pa-pos-bottom-center { bottom: 8px; }
   .edx-pa-pos-bottom-right { bottom: 8px; right: 8px; }
   .edx-pa-media { max-height: 180px; }
+  /* Touch targets: the 27px expand/dismiss buttons are below a
+     comfortable tap size on phones — 32px, keeping the gap between them. */
+  .edx-pa-expand,
+  .edx-pa-dismiss { width: 2rem; height: 2rem; }
+  .edx-pa-expand { right: 2.75rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {

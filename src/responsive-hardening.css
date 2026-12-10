@@ -2,8 +2,18 @@
 html, body, #root { width: 100%; max-width: 100%; }
 img, svg, video, iframe { max-width: 100%; }
 button, input, textarea, select { max-width: 100%; }
+/* Form controls in a flex row must be allowed to shrink below their
+   content width, or a long value forces the row (and the page) wider. */
+input, textarea, select { min-width: 0; }
 main, section, article, header, footer, nav { min-width: 0; }
 [class*="break-words"], .break-anywhere { overflow-wrap: anywhere; word-break: break-word; }
+
+/* Header container is max-w-[1560px] (App.js L439) while <main> and the
+   footer are max-w-7xl (80rem) — on >=1280px screens the logo/nav row
+   sticks out 140px past the page column on each side. Align it with the
+   page column. Canonical fix is the class in App.js; this rule does it
+   without touching App.js. */
+header .max-w-\[1560px\] { max-width: 80rem; }
 
 /* Legacy admin tabs remain visible and usable instead of being replaced by the resource manager. */
 .edx-admin-legacy-head { align-items: stretch !important; }
@@ -36,6 +46,11 @@ main .max-w-3xl button { overflow-wrap: anywhere; }
   .text-5xl { font-size: clamp(2rem, 8vw, 3rem) !important; }
   .text-4xl { font-size: clamp(1.8rem, 7vw, 2.4rem) !important; }
   .text-3xl { font-size: clamp(1.55rem, 6vw, 2rem) !important; }
+  /* text-2xl joins the clamp set: the home stat-card values ("27,135")
+     are text-2xl inside a 2-column row at 390px and must shrink with the
+     viewport instead of clipping against the icon (button is
+     overflow-hidden, so an unshrunk value is cut off, not wrapped). */
+  .text-2xl { font-size: clamp(1.3rem, 5.5vw, 1.5rem) !important; }
   .edx-admin-tabs, main .max-w-6xl > div.flex.flex-col > div.flex.gap-2.bg-slate-200 { padding: 5px !important; gap: 5px !important; }
   .edx-admin-tabs button, main .max-w-6xl > div.flex.flex-col > div.flex.gap-2.bg-slate-200 button { padding: 9px 12px !important; font-size: 12px !important; }
 
@@ -54,6 +69,21 @@ main .max-w-3xl button { overflow-wrap: anywhere; }
 @media (max-width: 480px) {
   main .max-w-3xl .flex.justify-between > * { min-width: 120px; flex: 1 1 auto; }
   .edx-pro-ai-panel { border-radius: 18px !important; }
+
+  /* Home stat cards (App.js L2263, section.mt-7.grid-cols-2 — the only
+     bare grid-cols-2 section in App.js): 2 columns at 390px leave ~173px
+     per card. The value + 44px icon row has no min-width:0 on the text
+     side, so a 5–6 digit value overflows the overflow-hidden button and
+     is cut off. Let the text shrink, shrink the icon to 40px and loosen
+     the card padding. */
+  section.mt-7.grid-cols-2 > button { padding: .85rem !important; }
+  section.mt-7.grid-cols-2 > button > .flex > div { min-width: 0; }
+  section.mt-7.grid-cols-2 > button > .flex > div:last-child { width: 2.5rem; height: 2.5rem; border-radius: .9rem; }
+
+  /* Home "Submit Your Query" card (App.js Feedback, p-8): 32px padding
+     on a 390px screen leaves 294px for full-width inputs — 20px keeps
+     the card airy without squeezing the form. */
+  [data-edx-query-card="primary"] { padding: 1.25rem !important; }
 }
 
 @media (prefers-color-scheme: dark) {
