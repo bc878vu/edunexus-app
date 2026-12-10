@@ -817,8 +817,8 @@ const Forum = ({ user, theme, showToast }) => {
           className={`w-full ${theme.input} p-3 rounded mb-3`}
         />
 
-        <div className="flex justify-between items-center gap-3">
-          <span className={`text-xs ${theme.textMuted}`}>
+        <div className="flex flex-wrap justify-between items-center gap-3">
+          <span className={`text-xs ${theme.textMuted} flex-1 min-w-[200px]`}>
             Tips: Mention subject code, lesson, or topic for better replies.
           </span>
           <button
@@ -884,7 +884,7 @@ const Forum = ({ user, theme, showToast }) => {
               </div>
             </div>
 
-            <p className={theme.text}>{String(p.content)}</p>
+            <p className={`${theme.text} break-words`}>{String(p.content)}</p>
             {user?.uid && p.userId !== user.uid && <button type="button" className="text-xs text-indigo-500 hover:underline" disabled={Boolean(forumReported[p.id])} onClick={()=>reportForumPost(p)}>{forumReported[p.id] ? "Reported" : "Report post"}</button>}
 
             {/* Admin reply agar available ho */}
@@ -1599,8 +1599,8 @@ const FlashcardGenerator = ({ theme, showToast }) => {
           <div className="flex flex-col items-center">
             <div className="w-full h-64 relative perspective-1000 cursor-pointer group" onClick={() => setIsFlipped(!isFlipped)}>
               <div className={`w-full h-full relative transform-style-3d transition-transform duration-500 ${isFlipped ? 'rotate-y-180' : ''}`}>
-                <div className={`absolute w-full h-full ${theme.card} border ${theme.border} rounded-2xl p-8 flex items-center justify-center text-center backface-hidden shadow-xl`}><div><h3 className={`text-sm uppercase tracking-wider text-pink-500 font-bold mb-4`}>Question</h3><p className={`text-2xl font-bold ${theme.text}`}><RichContent value={cards[currentCardIndex].front}/></p><p className={`text-xs ${theme.textMuted} mt-8`}>Tap to reveal</p></div></div>
-                <div className={`absolute w-full h-full bg-indigo-600 text-white rounded-2xl p-8 flex items-center justify-center text-center backface-hidden rotate-y-180 shadow-xl`}><div><h3 className={`text-sm uppercase tracking-wider text-indigo-200 font-bold mb-4`}>Answer</h3><p className={`text-xl font-medium leading-relaxed`}><RichContent value={cards[currentCardIndex].back}/></p></div></div>
+                <div className={`absolute w-full h-full ${theme.card} border ${theme.border} rounded-2xl p-4 sm:p-8 flex items-center justify-center text-center backface-hidden shadow-xl overflow-y-auto`}><div className="min-w-0"><h3 className={`text-sm uppercase tracking-wider text-pink-500 font-bold mb-4`}>Question</h3><p className={`text-lg sm:text-2xl font-bold break-words ${theme.text}`}><RichContent value={cards[currentCardIndex].front}/></p><p className={`text-xs ${theme.textMuted} mt-8`}>Tap to reveal</p></div></div>
+                <div className={`absolute w-full h-full bg-indigo-600 text-white rounded-2xl p-4 sm:p-8 flex items-center justify-center text-center backface-hidden rotate-y-180 shadow-xl overflow-y-auto`}><div className="min-w-0"><h3 className={`text-sm uppercase tracking-wider text-indigo-200 font-bold mb-4`}>Answer</h3><p className={`text-base sm:text-xl font-medium leading-relaxed break-words`}><RichContent value={cards[currentCardIndex].back}/></p></div></div>
               </div>
             </div>
             <div className="flex items-center gap-6 mt-8">
@@ -1702,9 +1702,9 @@ const QuizGenerator = ({ theme, user, showToast }) => {
       {!quizData ? (
         <div className={`${theme.card} p-8 rounded-2xl border ${theme.border} shadow-xl`}>
           <div className="space-y-4">
-            <div className="flex gap-4">
+            <div className="flex flex-col sm:flex-row gap-4">
               <input value={input} onChange={e => setInput(e.target.value)} className={`flex-1 ${theme.input} rounded-xl p-4 ${theme.text} outline-none`} placeholder="e.g. 'CS101' or paste text..." />
-              <input type="number" min="1" max="50" value={qLimit} onChange={e => setQLimit(e.target.value)} className={`w-24 ${theme.input} rounded-xl p-4 ${theme.text} outline-none text-center`} placeholder="Qty" title="Number of Questions" />
+              <input type="number" min="1" max="50" value={qLimit} onChange={e => setQLimit(e.target.value)} className={`w-full sm:w-24 ${theme.input} rounded-xl p-4 ${theme.text} outline-none text-center`} placeholder="Qty" title="Number of Questions" />
             </div>
             <div className={`border-2 border-dashed ${theme.border} rounded-xl p-4 text-center cursor-pointer relative hover:bg-slate-50 dark:hover:bg-slate-900 transition-colors`}>
               <input type="file" onChange={handleFileUpload} className="absolute inset-0 opacity-0 cursor-pointer" accept=".txt,.pdf,.doc,.docx" />
@@ -1945,7 +1945,7 @@ Use concrete topics from supplied text if available; otherwise do not invent a s
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full min-w-[720px] text-left border-collapse">
               <thead>
                 <tr className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-sm uppercase tracking-wider">
                   <th className="p-4 font-bold border-b border-slate-200 dark:border-slate-700 w-1/6">Phase / Day</th>
@@ -2348,7 +2348,7 @@ const AcademicStatsCard = ({ files, theme }) => {
       <div className="grid gap-2">
         {top.map(([subject, count]) => (
           <div key={subject} className="flex items-center gap-3">
-            <span className={`w-40 shrink-0 truncate text-xs font-bold ${theme.text}`} title={subject}>{subject}</span>
+            <span className={`w-24 sm:w-40 shrink-0 break-words text-xs font-bold ${theme.text}`} title={subject}>{subject}</span>
             <div className="flex-1 h-3 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
               <div className="h-full rounded-full bg-indigo-500" style={{ width: (count / maxTop * 100) + '%' }} />
             </div>
@@ -3391,12 +3391,12 @@ const AdminPanel = ({ theme, user, showToast, isDark = false }) => {
                                         <div className={`p-2 rounded-full ${h.color || "bg-slate-200"}`}><IconC size={16}/></div>
                                         <div className="flex-1 min-w-0">
                                             <div className="flex items-center gap-2">
-                                                <h4 className={`font-bold text-sm ${theme.text} truncate`}>{h.title}</h4>
+                                                <h4 className={`font-bold text-sm ${theme.text} break-words`}>{h.title}</h4>
                                                 {!isActive && <span className="px-2 py-0.5 rounded-full bg-slate-300 dark:bg-slate-700 text-[10px] font-bold">Disabled</span>}
                                             </div>
                                             <p className={`text-xs ${theme.textMuted} line-clamp-2`}>{h.desc}</p>
                                             <div className="flex items-center gap-2 mt-1">
-                                                {h.link && <p className="text-xs text-indigo-500 truncate">{h.link}</p>}
+                                                {h.link && <p className="text-xs text-indigo-500 break-all">{h.link}</p>}
                                                 {h.imageUrl && <span className="inline-flex items-center gap-1 text-[10px] text-green-600"><ImageIcon size={10}/> IMG</span>}
                                                 {h.videoUrl && <span className="inline-flex items-center gap-1 text-[10px] text-purple-600"><Video size={10}/> VID</span>}
                                             </div>
@@ -4906,7 +4906,7 @@ const ProfileTab = ({ theme, user, showToast }) => {
         <h2 className={`text-3xl font-bold ${theme.text}`}>Admin Panel</h2>
         <div className="flex gap-2 bg-slate-200 dark:bg-slate-800 p-1 rounded-lg overflow-x-auto max-w-full">
           {tabs.map(t => (
-            <button key={t.id} onClick={()=>setActiveTab(t.id)} className={`px-4 py-2 rounded-md flex items-center gap-2 text-sm font-bold transition-all ${activeTab === t.id ? 'bg-indigo-600 text-white shadow' : `${theme.textMuted} hover:${theme.text}`}`}>
+            <button key={t.id} onClick={()=>setActiveTab(t.id)} className={`px-4 py-2 rounded-md flex items-center gap-2 text-sm font-bold transition-all shrink-0 whitespace-nowrap ${activeTab === t.id ? 'bg-indigo-600 text-white shadow' : `${theme.textMuted} hover:${theme.text}`}`}>
               <t.icon size={16}/> {t.label}
             </button>
           ))}
@@ -5566,8 +5566,8 @@ const CGPACalculator = ({ theme, isDark }) => {
             {/* Header row */}
             <div
               className={`
-                grid
-                grid-cols-[0.3fr_1.4fr_0.7fr_0.8fr_1.6fr_auto]
+                hidden sm:grid
+                sm:grid-cols-[0.3fr_1.4fr_0.7fr_0.8fr_1.6fr_auto]
                 gap-2
                 text-[10px]
                 sm:text-[11px]
@@ -5611,10 +5611,11 @@ const CGPACalculator = ({ theme, isDark }) => {
                 <div
                   key={idx}
                   className="
-                    grid
-                    grid-cols-[0.3fr_1.4fr_0.7fr_0.8fr_1.6fr_auto]
+                    flex flex-col
+                    sm:grid
+                    sm:grid-cols-[0.3fr_1.4fr_0.7fr_0.8fr_1.6fr_auto]
                     gap-2
-                    items-center
+                    sm:items-center
                     text-[10px]
                     sm:text-xs
                     md:text-sm
@@ -5658,6 +5659,7 @@ const CGPACalculator = ({ theme, isDark }) => {
                         handleSubjectChange(idx, "credits", e.target.value)
                       }
                       onBlur={() => handleSubjectBlur(idx, "credits")}
+                      placeholder="Cr"
                       className={`${inputBase} ${inputBg} w-full py-1.5 text-center text-xs sm:text-sm`}
                     />
                   </div>
