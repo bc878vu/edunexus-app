@@ -22,7 +22,7 @@ const LEGAL_LAST_UPDATED = "14 September 2026";
 const LegalSection = ({ theme, title, children }) => (
   <section className={`${theme.card} rounded-2xl border ${theme.border} p-6 sm:p-8`}>
     <h2 className={`text-xl sm:text-2xl font-bold ${theme.text}`}>{title}</h2>
-    <div className={`mt-4 space-y-4 leading-7 ${theme.textMuted}`}>{children}</div>
+    <div className={`mt-4 space-y-4 leading-7 break-words ${theme.textMuted}`}>{children}</div>
   </section>
 );
 

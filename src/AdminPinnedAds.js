@@ -232,7 +232,7 @@ export default function AdminPinnedAds({ showToast }) {
       <div className="rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-white dark:bg-slate-900 p-5 shadow-sm">
         <div className="h-1.5 -mx-5 -mt-5 mb-5 rounded-t-2xl bg-gradient-to-r from-indigo-500 via-fuchsia-500 to-amber-400" />
         <h3 className="text-lg font-extrabold text-slate-900 dark:text-white mb-4 flex items-center gap-2"><Megaphone size={18} className="text-indigo-500" /> Pinned ads stats</h3>
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-4">
           <div className="rounded-xl bg-indigo-50 dark:bg-indigo-900/20 p-4"><p className="text-2xl font-black">{totalAds}</p><p className="text-xs font-bold text-slate-500">Total ads</p></div>
           <div className="rounded-xl bg-emerald-50 dark:bg-emerald-900/20 p-4"><p className="text-2xl font-black">{counts.Live}</p><p className="text-xs font-bold text-slate-500">Live</p></div>
           <div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 p-4"><p className="text-2xl font-black">{counts.Scheduled}</p><p className="text-xs font-bold text-slate-500">Scheduled</p></div>
@@ -349,7 +349,7 @@ export default function AdminPinnedAds({ showToast }) {
               ))}
             </select>
           </label>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="block">
               <span className="text-sm font-bold text-slate-700 dark:text-slate-200">Start (optional)</span>
               <input
@@ -433,11 +433,11 @@ export default function AdminPinnedAds({ showToast }) {
                       <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-200">
                         {ad.mediaType === "image" ? "Picture" : ad.mediaType === "text" ? "Text" : "Video"}
                       </span>
-                      <span className="font-bold text-sm text-slate-900 dark:text-white truncate">
+                      <span className="font-bold text-sm text-slate-900 dark:text-white break-words min-w-0">
                         {ad.title || "(untitled)"}
                       </span>
                     </div>
-                    <p className="mt-1 text-xs text-slate-500 truncate">
+                    <p className="mt-1 text-xs text-slate-500 break-all">
                       {ad.mediaType === "image" ? ad.imageUrl : ad.mediaType === "text" ? (ad.description || ad.title) : ad.videoUrl}
                     </p>
                     <p className="mt-0.5 text-xs text-slate-400">

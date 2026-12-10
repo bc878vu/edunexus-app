@@ -347,7 +347,7 @@ export default function ShareArticleForm({ theme, showToast }) {
           <label className={`block text-xs font-bold ${theme.textMuted} mb-1`}>Article text * <span className="font-normal">(rich text editor — like the admin box)</span></label>
           <div className={`border rounded-lg mb-3 overflow-hidden ${theme.border}`}>
             <div className="flex flex-wrap items-center gap-1 p-2 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
-              <select onChange={(e) => applyFontFamily(e.target.value)} defaultValue="inherit" className="text-xs p-1 rounded border bg-white dark:bg-slate-700 max-w-[110px]" title="Font family">
+              <select onChange={(e) => applyFontFamily(e.target.value)} defaultValue="inherit" className="text-xs p-1 rounded border bg-white dark:bg-slate-700 min-w-0 max-w-[160px]" title="Font family">
                 <option value="inherit">Default</option>
                 <option value="Arial">Arial</option>
                 <option value="Georgia">Georgia</option>
@@ -385,7 +385,7 @@ export default function ShareArticleForm({ theme, showToast }) {
                   onChange={(e) => setLinkUrl(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyLink(); } if (e.key === 'Escape') { e.preventDefault(); setShowLinkBox(false); } }}
                   placeholder="https://example.com"
-                  className={`flex-1 min-w-[180px] ${theme.input} p-2 rounded-lg`}
+                  className={`min-w-0 flex-1 basis-full sm:basis-0 ${theme.input} p-2 rounded-lg`}
                 />
                 {!linkHasSelection && (
                   <input
@@ -393,7 +393,7 @@ export default function ShareArticleForm({ theme, showToast }) {
                     onChange={(e) => setLinkText(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyLink(); } if (e.key === 'Escape') { e.preventDefault(); setShowLinkBox(false); } }}
                     placeholder="Link text (optional — uses the URL)"
-                    className={`flex-1 min-w-[140px] ${theme.input} p-2 rounded-lg`}
+                    className={`min-w-0 flex-1 basis-full sm:basis-0 ${theme.input} p-2 rounded-lg`}
                   />
                 )}
                 <button type="button" onClick={applyLink} className="px-3 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold">Add link</button>
@@ -407,7 +407,7 @@ export default function ShareArticleForm({ theme, showToast }) {
                   onChange={(e) => setImageBoxUrl(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyImage(); } if (e.key === 'Escape') { e.preventDefault(); setShowImageBox(false); } }}
                   placeholder="https://.../picture.jpg"
-                  className={`flex-1 min-w-[180px] ${theme.input} p-2 rounded-lg`}
+                  className={`min-w-0 flex-1 basis-full sm:basis-0 ${theme.input} p-2 rounded-lg`}
                 />
                 <button type="button" onClick={applyImage} className="px-3 py-2 rounded-lg bg-blue-600 text-white text-xs font-bold">Insert picture</button>
                 <button type="button" onClick={() => setShowImageBox(false)} className="px-3 py-2 rounded-lg bg-slate-300 dark:bg-slate-600 text-xs font-bold">Cancel</button>
@@ -443,7 +443,7 @@ export default function ShareArticleForm({ theme, showToast }) {
             <div className="mt-0 mb-3 h-24 w-full overflow-hidden rounded-lg bg-slate-100"><img src={coverUrl.trim()} alt="Cover preview" loading="lazy" className="h-full w-full object-cover opacity-80" /></div>
           )}
           <label className={`block text-xs font-bold ${theme.textMuted} mb-1`}>Or upload a cover picture (Max 1MB)</label>
-          <input ref={guestFileRef} type="file" accept="image/*" onChange={onGuestFile} className="mb-2 text-sm" />
+          <input ref={guestFileRef} type="file" accept="image/*" onChange={onGuestFile} className="mb-2 w-full max-w-full text-sm" />
           {guestFileUrl && (
             <div className="mb-3">
               <div className="h-24 w-full overflow-hidden rounded-lg bg-slate-100"><img src={guestFileUrl} alt="Uploaded cover preview" loading="lazy" className="h-full w-full object-cover opacity-80" /></div>

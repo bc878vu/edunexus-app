@@ -44,10 +44,10 @@ export function ConfirmDialog({ message, confirmLabel, danger, busy, onConfirm, 
       <div style={{
         background: '#ffffff', color: '#0f172a', borderRadius: 12,
         boxShadow: '0 20px 60px rgba(0, 0, 0, 0.35)',
-        maxWidth: 440, width: '100%', padding: 24,
+        maxWidth: 440, width: '100%', padding: 24, boxSizing: 'border-box',
       }}>
-        <p style={{ margin: '0 0 20px 0', fontSize: 15, lineHeight: 1.55, fontWeight: 500 }}>{message}</p>
-        <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+        <p style={{ margin: '0 0 20px 0', fontSize: 15, lineHeight: 1.55, fontWeight: 500, overflowWrap: 'break-word' }}>{message}</p>
+        <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
           <button
             type="button"
             disabled={busy}

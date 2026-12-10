@@ -166,7 +166,7 @@ const ArticleCard = ({ art, idx, user, sessionUid, isAdmin, theme, showToast }) 
           <img
             src={optimizeImageUrl(art.imageUrl, 1600)}
             srcSet={articleImageSrcSet(art.imageUrl)}
-            sizes="(max-width: 767px) calc(100vw - 32px), (max-width: 1023px) calc(100vw - 64px), 896px"
+            sizes="(max-width: 1023px) calc(100vw - 64px), 1024px"
             alt={art.title}
             loading={idx === 0 ? "eager" : "lazy"}
             fetchPriority={idx === 0 ? "high" : "low"}
@@ -191,7 +191,7 @@ const ArticleCard = ({ art, idx, user, sessionUid, isAdmin, theme, showToast }) 
         <div className="relative w-full h-52 sm:h-64 md:h-80 lg:h-[360px] overflow-hidden bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-500 flex items-center justify-center">
           <div className="text-center px-6">
             <BookOpen size={40} className="text-white/80 mx-auto mb-3" />
-            <p className="text-white font-bold text-lg leading-snug">{art.title}</p>
+            <p className="text-white font-bold text-lg leading-snug break-words">{art.title}</p>
             <p className="text-white/70 text-xs mt-2 tracking-widest uppercase">EduNexus Official</p>
           </div>
         </div>
@@ -250,7 +250,7 @@ const ArticleCard = ({ art, idx, user, sessionUid, isAdmin, theme, showToast }) 
         </div>
 
         {/* Title */}
-        <h2 dir="auto" className={`text-xl md:text-2xl font-bold ${theme.text} mb-3 leading-snug`}>
+        <h2 dir="auto" className={`text-xl md:text-2xl font-bold ${theme.text} mb-3 leading-snug break-words`}>
           <a href={articlePublicPath(art)} className="hover:text-indigo-500 transition-colors">
             {String(art.title)}
           </a>
@@ -264,7 +264,7 @@ const ArticleCard = ({ art, idx, user, sessionUid, isAdmin, theme, showToast }) 
               dangerouslySetInnerHTML={{ __html: bodyHtml }}
             />
           ) : (
-            <p className="whitespace-pre-wrap">{excerpt}</p>
+            <p className="whitespace-pre-wrap break-words">{excerpt}</p>
           )}
         </div>
 
@@ -446,7 +446,7 @@ const ArticlesPage = ({ user, isAdmin, theme, showToast }) => {
   const hasMore = visibleCount < articles.length;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 px-4 pb-12">
+    <div className="max-w-5xl mx-auto space-y-6 px-4 pb-12">
       {/* Modern hero heading */}
       <div className="relative overflow-hidden rounded-3xl mb-8 mt-2">
         <div className="absolute inset-0 bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-500 opacity-95" />
