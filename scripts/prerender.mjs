@@ -305,7 +305,15 @@ function staticBlock(route, seo, banks) {
     + '@keyframes edxSlide{0%{left:-38%}100%{left:100%}}'
     + '@keyframes edxTipCycle{0%{opacity:0;transform:translateY(8px)}4%,21%{opacity:1;transform:none}25%,100%{opacity:0;transform:translateY(-8px)}}'
     + '@media (max-width:640px){.edx-boot-hero{padding:36px 18px 20px}.edx-boot-grid{grid-template-columns:repeat(2,1fr);'
-    + 'gap:12px;padding:18px 16px 6px}.edx-boot-top{padding:14px 16px}.edx-stat{min-width:100px;padding:10px 14px}}'
+    + 'gap:12px;padding:18px 16px 6px}.edx-boot-top{padding:14px 16px}.edx-stat{min-width:100px;padding:10px 14px}'
+    // Perf (mobile): the boot screen's infinite animations (300% gradient
+    // shift, floating blurred blobs, shimmering skeletons, backdrop blur)
+    // cost real GPU/compositor work on low-end phones while the app loads.
+    // Freeze them to a static frame on small screens — spinner, progress
+    // bar and tips keep animating so loading feedback stays.
+    + '.edx-boot{animation:none;background-size:100% 100%}.edx-blob{animation:none}'
+    + '.edx-sk::after{animation:none}.edx-boot-logo-mark{animation:none}.edx-stat b{animation:none}'
+    + '.edx-sk,.edx-stat,.edx-boot-pill,.edx-boot-kicker{backdrop-filter:none}}'
     + '@media (prefers-reduced-motion:reduce){.edx-boot,.edx-blob,.edx-spinner,.edx-sk::after,.edx-progress::after,'
     + '.edx-tip,.edx-boot-logo-mark,.edx-stat b{animation:none!important}}'
     + '@media (prefers-color-scheme:dark){.edx-boot{filter:saturate(1.12)}}'
@@ -392,6 +400,14 @@ function renderRoute(template, route, seo, banks, robots) {
     isPartOf: { '@type': 'WebSite', name: 'EduNexus', url: SITE }
   }).replace(/</g, '\\u003c');
   html = html.replace('</head>', '<script type="application/ld+json">' + jsonLd + '</script></head>');
+  // Perf: preload the main bundle so the browser starts downloading it while
+  // parsing <head>, instead of discovering the defer script at the end of
+  // <body>. The hashed filename comes from the built template, so this is
+  // derived at prerender time; no-op when the script tag is absent.
+  const mainJs = html.match(/<script[^>]+src="(\/static\/js\/main\.[^"]+\.js)"/);
+  if (mainJs && html.indexOf('rel="preload" as="script"') === -1) {
+    html = html.replace('</head>', '<link rel="preload" as="script" href="' + mainJs[1] + '"/></head>');
+  }
   // Static content inside #root: crawlers read it, the SPA replaces it on load.
   const block = staticBlock(route, seo, banks);
   if (/<div\s+id="root"\s*><\/div>/.test(html)) {

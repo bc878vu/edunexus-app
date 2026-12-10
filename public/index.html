@@ -28,8 +28,18 @@
   <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet" />
-  <link rel="dns-prefetch" href="https://pagead2.googlesyndication.com" />
+  <link rel="preconnect" href="https://cprpndovdfnkvekewstv.supabase.co" crossorigin />
+  <link rel="preconnect" href="https://pagead2.googlesyndication.com" crossorigin />
+  <!-- Google Fonts (Amiri / Noto Nastaliq Urdu) load non-blocking: the Urdu
+       fonts are only used by Islamic/Urdu content, so the stylesheet must not
+       hold up first paint. media="print" keeps it off the critical path and
+       the inline script below (allowed by script-src 'unsafe-inline'; do NOT
+       use an onload="" attribute — script-src-attr is 'none') flips it to
+       all once loaded. -->
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" media="print" />
+  <script>(function(){var l=document.querySelector('link[rel="stylesheet"][href*="fonts.googleapis.com/css2"]');if(!l)return;if(l.sheet){l.media="all"}else{l.addEventListener("load",function(){l.media="all"})}})();</script>
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" /></noscript>
 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="EduNexus" />
