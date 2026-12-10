@@ -24,3 +24,19 @@
 .edx-exam .edx-importer .edx-import-note{font-size:.75rem;line-height:1.6;color:var(--ex-muted);margin:0}
 @media(max-width:640px){.edx-exam .edx-importer form{gap:12px}.edx-exam .edx-import-result button{width:100%;margin-left:0}.edx-exam .edx-import-head>svg{width:22px}}
 @media(prefers-reduced-motion:reduce){.edx-exam .edx-importer *{animation:none!important;transition:none!important}}
+
+/* ============ AREA C RESPONSIVE FIXES (2026-12-10) — MCQ bulk importer only.
+   Append-only: nothing above was edited. ============ */
+
+/* Rejected-question alert: the UA <ol> indent (40px) plus long error text left
+   almost no room at ~390px, and the "Find in JSON" button sat cramped mid-line
+   when it wrapped. Tighter indent, wrap-safe text, breathing room for the button. */
+.edx-exam .edx-importer .edx-exam-alert ol { padding-left: 22px; overflow-wrap: anywhere; }
+.edx-exam .edx-importer .edx-exam-alert ol li button { margin-top: 6px; }
+
+/* Import summary lists subjects/counts as plain spans; a long subject list
+   must wrap instead of stretching the card. */
+.edx-exam .edx-import-summary { overflow-wrap: anywhere; }
+
+/* Native file inputs can exceed a 390px card; keep the control inside it. */
+.edx-exam .edx-import-file input { min-width: 0; }

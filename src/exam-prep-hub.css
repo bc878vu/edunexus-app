@@ -605,3 +605,59 @@
 .dark .edx-paper-skeleton-card{border-color:rgba(148,163,184,.26);background:#131d32}
 .dark .edx-paper-skeleton-line{background:#2b3c5e}
 @media(prefers-reduced-motion:reduce){.edx-paper-skeleton-card{animation:none}}
+
+/* ============ AREA C RESPONSIVE FIXES (2026-12-10) — MCQ Bank + Paper Reviews only.
+   Append-only: nothing above was edited, and no Test Papers rule below/above
+   (.edx-paper-cover, .edx-paper-stickybar, .edx-paper-lecture-grid,
+   .edx-paper-subject-grid, .edx-paper-popup-overlay) was touched. ============ */
+
+/* Wide desktop: the hub was capped at 1100px inside a 1280px <main>, leaving
+   ~180px gutters at 1440px. Widen once the viewport can hold it. */
+@media (min-width: 1400px) {
+  .edx-exam { max-width: 1240px; }
+}
+
+/* Full question text must never be cut by a long unbroken word. The question
+   heading only had white-space:pre-wrap; option buttons (SampleMcqs renders
+   raw text nodes, not RichContent) had no wrapping guard at all. */
+.edx-exam .edx-exam-question h3 { overflow-wrap: anywhere; }
+.edx-exam .edx-exam-option { overflow-wrap: anywhere; min-width: 0; }
+.edx-exam .edx-exam-option > * { min-width: 0; }
+
+/* Section titles (title block + icon) had no wrap and the title block had no
+   min-width:0, so at ~390px the heading could squeeze against the icon. */
+.edx-exam-section-title { flex-wrap: wrap; }
+.edx-exam-section-title > div { min-width: 0; }
+
+/* Admin tab bar at ~390px: 5 tabs with flex:1 + min-width:0 + white-space:nowrap
+   squished the labels out of their buttons (text spilling past the border).
+   Let tabs keep their natural width and scroll instead (container already has
+   overflow-x:auto). */
+@media (max-width: 560px) {
+  .edx-exam-tabs button { flex: 0 0 auto; }
+}
+
+/* Admin MCQ batch rows: a long uploaded-file name is a flex item with the
+   default min-width:auto, so it could push the action buttons out at 390px. */
+.edx-exam .edx-admin-mcqs .edx-exam-between > span { min-width: 0; overflow-wrap: anywhere; }
+
+/* The review-manager "Student review reports" section and the in-page confirm
+   dialog (.edx-exam-confirm) had NO styles anywhere: report rows ran together
+   unstyled and the confirm rendered as a bare inline block. Styled here as
+   ordinary in-flow cards (no overlay/behaviour change) in the existing
+   review-manager visual language. */
+.edx-exam .edx-review-manager-reports { display: grid; gap: 10px; padding: clamp(12px, 2.5vw, 18px); border: 1px solid var(--ex-line); border-radius: 14px; background: rgba(99, 102, 241, .03); }
+.edx-exam .edx-review-manager-reports h4 { font-size: .95rem; }
+.edx-exam .edx-review-manager-reports article { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--ex-line); border-radius: 12px; background: var(--ex-card); min-width: 0; }
+.edx-exam .edx-review-manager-reports article strong { overflow-wrap: anywhere; line-height: 1.5; }
+.edx-exam .edx-review-manager-reports article p { margin: 0; font-size: .85rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.edx-exam .edx-review-manager-reports article small { color: var(--ex-muted); font-size: .75rem; }
+.edx-exam .edx-review-manager-reports article > div { margin-top: 2px; }
+.edx-exam .edx-exam-confirm { display: grid; gap: 12px; padding: clamp(14px, 3vw, 20px); border: 2px solid rgba(99, 102, 241, .35); border-radius: 14px; background: var(--ex-card); }
+.edx-exam .edx-exam-confirm p { margin: 0; font-weight: 700; line-height: 1.55; overflow-wrap: anywhere; }
+
+/* The bottom SEO section (.edx-exam-seo) had NO styles anywhere: unstyled
+   full-width paragraphs. Kept plain, just spaced and readable. */
+.edx-exam .edx-exam-seo { display: grid; gap: 10px; padding: clamp(16px, 3vw, 24px) 2px; border-top: 1px solid var(--ex-line); }
+.edx-exam .edx-exam-seo h2 { font-size: 1.25rem; font-weight: 800; margin: 0; line-height: 1.35; }
+.edx-exam .edx-exam-seo p { margin: 0; color: var(--ex-muted); font-size: .92rem; line-height: 1.7; overflow-wrap: anywhere; }

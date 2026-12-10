@@ -196,3 +196,18 @@
   transition:transform .18s ease,filter .18s ease,box-shadow .18s ease
 }
 .edx-exam .edx-paper-write-cta:hover{transform:translateY(-2px);filter:brightness(1.07);box-shadow:0 18px 34px -18px rgba(79,70,229,.85)}
+
+/* ============ AREA C RESPONSIVE FIXES (2026-12-10) — Paper Reviews only.
+   Append-only: nothing above was edited. ============ */
+
+/* The bottom SEO section (.edx-paper-seo) had NO styles anywhere: unstyled
+   full-width paragraphs. Kept plain, just spaced and readable. */
+.edx-paper .edx-paper-seo { display: grid; gap: 10px; padding: clamp(16px, 3vw, 24px) 0; border-top: 1px solid var(--ep-border); }
+.edx-paper .edx-paper-seo h2 { margin: 0; }
+.edx-paper .edx-paper-seo p { margin: 0; overflow-wrap: anywhere; }
+
+/* Review-card header/meta: a 60-char unbroken display name or a long subject
+   line could overflow the card at ~390px (inline-flex spans had no wrap guard). */
+.edx-paper-course { min-width: 0; }
+.edx-paper-course span { overflow-wrap: anywhere; }
+.edx-paper-card-meta span { overflow-wrap: anywhere; }

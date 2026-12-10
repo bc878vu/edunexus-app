@@ -207,3 +207,25 @@
  .edx-practice-toolbar-right{align-items:stretch}
  .edx-practice-toolbar-right .edx-exam-primary{width:100%;justify-content:center}
 }
+
+/* ============ AREA C RESPONSIVE FIXES (2026-12-10) — MCQ practice workspace only.
+   Append-only: nothing above was edited. ============ */
+
+/* Search-result rows: the question text (up to 145 chars) sits in an anonymous
+   flex item inside the button; a long unbroken word could overflow the button
+   because the anonymous item's min-content width never allowed a break. */
+.edx-exam .edx-practice-results button { overflow-wrap: anywhere; }
+
+/* Admin "verify or correct this answer" <summary> is flex; let its text wrap
+   onto a second line at ~390px instead of squeezing against the icon. */
+.edx-exam .edx-practice-admin summary { flex-wrap: wrap; }
+
+/* Latent conflict (class is currently unused in JSX, kept for safety): the
+   <=620px rule collapses .edx-practice-active-bank to 2 columns, but the
+   later, higher-specificity .edx-practice-toolbar > .edx-practice-active-bank
+   rule forced 3 columns back at every width — icon + text + count pill would
+   squeeze the subject name to ~150px at 390px. The toolbar variant now
+   collapses the same way. */
+@media (max-width: 620px) {
+  .edx-practice-toolbar > .edx-practice-active-bank { grid-template-columns: auto minmax(0, 1fr); }
+}
