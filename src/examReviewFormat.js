@@ -81,7 +81,11 @@ export const examReviewText = (review) => {
     '> EduNexus',
     ...(topics ? ['*Main Topics:* ' + topics] : []),
     body,
-    ...(safePaperUrl(review) ? ['', reviewPhotoUrl(review) ? '*Shared photo:*' : '*Shared paper:*', safePaperUrl(review)] : []),
+    // A review photo is shared as the actual image file (Web Share API)
+    // and shown on the review page — never as a raw storage URL in the
+    // share/copy text (Boss complaint 2026-12-12). Only a legacy paper
+    // file keeps its link here.
+    ...(safePaperUrl(review) && !reviewPhotoUrl(review) ? ['', '*Shared paper:*', safePaperUrl(review)] : []),
     '> EduNexus',
     '',
     ...(review.id ? ['View this review 👇', 'https://edunexus-app.vercel.app/r/' + shortReviewCode(review.id), ''] : []),

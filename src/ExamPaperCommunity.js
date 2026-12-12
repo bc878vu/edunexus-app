@@ -306,6 +306,34 @@ function ReviewCard({ review, user, highlight }) {
       setNotice('Copied with EduNexus branding, the review link and your WhatsApp group link.');
     } catch (_) { setNotice('Copy was blocked by the browser. Try WhatsApp Share or allow clipboard permission.'); }
   };
+  // Share on WhatsApp: when the review has a photo and the device can
+  // share files (Web Share API), send the ACTUAL photo as an attachment
+  // with the review text as caption (Boss order 2026-12-12: "Real puri
+  // photo ay share ma"). The watermark is already burned into the image.
+  // Otherwise (desktop / no file-share support / fetch failure) fall back
+  // to the WhatsApp text link, which carries the short review link only —
+  // never the raw storage URL.
+  const share = async () => {
+    const photo = reviewPhotoUrl(review);
+    if (photo && typeof navigator !== 'undefined' && navigator.canShare && navigator.share) {
+      try {
+        const response = await fetch(photo);
+        if (!response.ok) throw new Error('Photo fetch failed');
+        const blob = await response.blob();
+        const file = new File([blob], 'edunexus-' + (safe(review.subject, 12) || 'paper') + '-review.jpg', { type: blob.type || 'image/jpeg' });
+        const caption = text + '\n\nJoin our WhatsApp Channel: ' + EDUNEXUS_WHATSAPP_CHANNEL +
+          '\nJoin our WhatsApp Group: ' + EDUNEXUS_WHATSAPP_GROUP_INVITE;
+        if (navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], text: caption });
+          return;
+        }
+      } catch (error) {
+        if (error && error.name === 'AbortError') return; // user cancelled the share sheet
+        // Any other failure falls through to the text-link share below.
+      }
+    }
+    window.open(shareLink, '_blank', 'noopener,noreferrer');
+  };
   const report = async () => {
     if (!user?.uid || working) { setNotice('Please sign in before reporting a review.'); return; }
     setWorking(true);
@@ -329,7 +357,7 @@ function ReviewCard({ review, user, highlight }) {
     <div className="edx-paper-content">{renderReviewBlocks(displayBlocks)}{photoUrl
       ? <a className="edx-paper-photo" href={photoUrl} target="_blank" rel="noopener noreferrer"><img src={photoUrl} alt={'Paper shared by ' + (safe(review.sharedBy, 60) || 'a student')} loading="lazy" /><span className="edx-paper-photo-watermark" aria-hidden="true">EduNexus</span></a>
       : paperUrl && <a className="edx-paper-file-link" href={paperUrl} target="_blank" rel="noopener noreferrer"><FileText size={16}/> View shared paper ({safe(review.paperName,95) || 'PDF or image'}) <ExternalLink size={14}/></a>}</div>
-    <div className="edx-paper-card-bottom"><div className="edx-paper-card-actions"><button type="button" onClick={copy} className="edx-paper-copy"><ClipboardCopy size={16} /> Copy</button><a href={shareLink} target="_blank" rel="noopener noreferrer" className="edx-paper-whatsapp"><Share2 size={16} /> Share on WhatsApp</a></div></div>
+    <div className="edx-paper-card-bottom"><div className="edx-paper-card-actions"><button type="button" onClick={copy} className="edx-paper-copy"><ClipboardCopy size={16} /> Copy</button><button type="button" onClick={share} className="edx-paper-whatsapp"><Share2 size={16} /> Share on WhatsApp</button></div></div>
     <div className="edx-paper-card-secondary"><button type="button" onClick={report} disabled={working}><ShieldAlert size={14} /> Report</button></div>
     {notice && <p className="edx-paper-notice" role="status">{notice}</p>}
   </article>;

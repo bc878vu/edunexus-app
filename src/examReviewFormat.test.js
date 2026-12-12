@@ -75,14 +75,19 @@ test('only EduNexus Firebase paper links appear in review copies', () => {
   expect(examReviewText({...shared, paperUrl:'https://example.com/not-a-paper'})).not.toContain('*Shared paper:*');
 });
 
-test('watermarked review photos in the Supabase public bucket are shared', () => {
+test('watermarked review photos never leak a raw storage URL into share text', () => {
   const path = 'guest-covers/review-123e4567-e89b-12d3-a456-426614174000.jpg';
   const url = 'https://cprpndovdfnkvekewstv.supabase.co/storage/v1/object/public/edunexus-public-files/' + path;
-  const shared = {...example, paperPath:path, paperUrl:url};
+  const shared = {...example, id:'abc123', paperPath:path, paperUrl:url};
   expect(safePaperUrl(shared)).toBe(url);
   expect(reviewPhotoUrl(shared)).toBe(url);
-  expect(examReviewText(shared)).toContain('*Shared photo:*');
-  expect(examReviewText(shared)).toContain(url);
+  // The photo itself travels as a file / og:image, not as a text link.
+  expect(examReviewText(shared)).not.toContain('*Shared photo:*');
+  expect(examReviewText(shared)).not.toContain(url);
+  expect(examReviewText(shared)).not.toContain('supabase.co');
+  expect(examReviewText(shared)).toContain('https://edunexus-app.vercel.app/r/');
+  const wa = decodeURIComponent(whatsAppReviewUrl(shared).split('?text=')[1]);
+  expect(wa).not.toContain(url);
   // Mismatched host or path must not pass.
   expect(safePaperUrl({...shared, paperUrl:'https://example.com/storage/v1/object/public/edunexus-public-files/' + path})).toBe('');
   expect(safePaperUrl({...shared, paperPath:'guest-covers/other.jpg'})).toBe('');

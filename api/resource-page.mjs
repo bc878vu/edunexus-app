@@ -163,7 +163,14 @@ export default async function handler(req, res) {
     const desc = rv && subj
       ? subj + ' ' + termLabel + ' paper review' + (rv.sharedBy ? ' by ' + rv.sharedBy : '') + (snippet ? ': ' + snippet : '') + ' \u2014 read it on EduNexus.'
       : 'Read real paper reviews by VU students on EduNexus \u2014 paper patterns, important topics, difficulty level and exam tips. Share your own paper review.';
-    const image = SITE + '/paper-reviews-og.jpg';
+    // og:image is the review's own watermarked photo when it has one, so
+    // the WhatsApp preview card shows the real paper photo; otherwise the
+    // default reviews image. Same allowlist as safePaperUrl on the client.
+    const photoPath = String(rv?.paperPath || '');
+    const photoUrl = /^guest-covers\/review-[a-z0-9-]+\.jpg$/.test(photoPath) &&
+      String(rv?.paperUrl || '') === 'https://cprpndovdfnkvekewstv.supabase.co/storage/v1/object/public/edunexus-public-files/' + photoPath
+      ? rv.paperUrl : '';
+    const image = photoUrl || SITE + '/paper-reviews-og.jpg';
     const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${h(title)}</title><meta name="description" content="${h(desc)}"><link rel="canonical" href="${h(appUrl)}"><meta name="robots" content="noindex,follow"><meta property="og:type" content="website"><meta property="og:site_name" content="EduNexus"><meta property="og:title" content="${h(title)}"><meta property="og:description" content="${h(desc)}"><meta property="og:url" content="${h(appUrl)}"><meta property="og:image" content="${h(image)}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${h(title)}"><meta name="twitter:description" content="${h(desc)}"><meta name="twitter:image" content="${h(image)}"><meta http-equiv="refresh" content="0;url=${h(appUrl)}"></head><body><main><h1>${h(title)}</h1><p>${h(desc)}</p><p><a href="${h(appUrl)}">Open EduNexus</a></p></main></body></html>`;
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=3600');
