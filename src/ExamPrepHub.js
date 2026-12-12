@@ -533,20 +533,6 @@ function PracticeSearchCard({ searchText, onSearchTextChange, term, onTermChange
   ];
   return (
     <section className="edx-search-card" aria-label="Find your subject and start practicing">
-      <div className="edx-search-head">
-        <span className="edx-exam-eyebrow"><Search size={14} /> Find your practice bank</span>
-        <h2>Search your subject, start practicing</h2>
-        <p>Type your <strong>subject code</strong> below (for example <strong>CS101</strong>), pick <strong>Quiz</strong>, <strong>Midterm</strong> or <strong>Finalterm</strong>, then hit <strong>Search</strong> — you will get the most important &amp; repeated MCQs for that paper, ready to practice right below.</p>
-      </div>
-      {(total > 0 || subjectCount > 0) && (
-        <div className="edx-search-stats" aria-label="Question bank statistics">
-          <span><strong>{total.toLocaleString()}</strong> MCQs</span>
-          <span className="edx-search-stats-dot" aria-hidden="true" />
-          <span><strong>{subjectCount}</strong> subjects</span>
-          <span className="edx-search-stats-dot" aria-hidden="true" />
-          <span>Quiz · Midterm · Finalterm</span>
-        </div>
-      )}
       <div className="edx-search-row">
         <label className="edx-search-input" aria-label="Subject code">
           <Search size={18} aria-hidden="true" />
