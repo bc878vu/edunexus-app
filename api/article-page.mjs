@@ -82,10 +82,35 @@ function fallbackPage(title, social) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safe} | EduNexus Articles</title><meta name="robots" content="noindex,follow"><meta property="og:title" content="${sTitle} | EduNexus"><meta property="og:description" content="${sDesc}"><meta property="og:type" content="article"><meta property="og:site_name" content="EduNexus"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="${sTitle} | EduNexus"><meta name="twitter:description" content="${sDesc}">${shellThemeBoot}<style>${styles}${articlePageStyles}</style></head><body>${renderNavbar('articles')}${renderThemeToggle()}<main class="article-main"><article class="resource article-resource"><div class="article-head"><div class="article-kicker">EduNexus Official Article</div><h1>${safe}</h1><p>This article is temporarily unavailable. Please try again in a little while, or browse the latest articles below.</p><div class="buttons"><a class="button" href="/?page=articles">Browse articles</a><a class="button secondary" href="/">Back to home</a></div></div></article></main>${renderFooter()}</body></html>`;
 }
 
+// Old/shared article links can carry a deactivated duplicate's id (Google
+// indexed one such URL). Resolve by slug, then by closest title match among
+// active articles, and 301 to the live canonical URL instead of a dead 404.
+async function findArticleBySlug(slug) {
+  const wanted = String(slug || '').trim().toLowerCase();
+  if (!wanted) return null;
+  try {
+    const items = (await listPublicArticles(20)).filter((a) => a && a.id && String(a.title || '').trim());
+    const exact = items.find((a) => slugFor(a.title) === wanted);
+    if (exact) return exact;
+    const tokens = new Set(wanted.split('-').filter((t) => t.length > 2));
+    if (!tokens.size) return null;
+    let best = null; let bestScore = 0;
+    for (const a of items) {
+      const cand = new Set(slugFor(a.title).split('-').filter((t) => t.length > 2));
+      let hit = 0; tokens.forEach((t) => { if (cand.has(t)) hit += 1; });
+      const score = hit / Math.max(tokens.size, cand.size);
+      if (score > bestScore) { bestScore = score; best = a; }
+    }
+    return bestScore >= 0.6 ? best : null;
+  } catch (_) { return null; }
+}
+function notFoundPage() {
+  return fallbackPage('Article not found', { title: 'Article not found', description: 'This article is no longer available. Browse the latest EduNexus articles.' });
+}
+
 export default async function handler(req,res){
   if (!['GET','HEAD'].includes(req.method))return res.status(405).end();
   const id=String(req.query?.id||'');
-  if(!validId(id))return res.status(404).send('Article not found');
   res.setHeader('Content-Type','text/html; charset=utf-8');
   res.setHeader('Cache-Control','public, max-age=0, s-maxage=180, stale-while-revalidate=900');
   res.setHeader('X-Content-Type-Options','nosniff');
@@ -97,8 +122,12 @@ export default async function handler(req,res){
   const cachedFirst = cacheGet(cacheKey);
   if (cachedFirst) return res.status(200).send(cachedFirst);
   try{
-    const article=await getPublicArticle(id);
-    if(!article || !String(article.title||'').trim() || article.isActive===false || article.is_active===false)return res.status(404).send('Article not found');
+    const article=validId(id) ? await getPublicArticle(id) : null;
+    if(!article || !String(article.title||'').trim() || article.isActive===false || article.is_active===false){
+      const bySlug=await findArticleBySlug(req.query?.slug);
+      if(bySlug && String(bySlug.id)!==id)return res.redirect(301,articlePath(bySlug.id,bySlug.title));
+      return res.status(404).send(notFoundPage());
+    }
     const title=String(article.title).trim().slice(0,200);
     const rawText=String(article.body ?? article.content ?? '').trim().slice(0,120000);
     const bodyHtml=enhanceArticleBodyHtml(sanitizeArticleHtml(rawText));
