@@ -23,7 +23,7 @@ const REVIEW_COLLECTION = 'examCommunityReviews';
 const LEGACY_COLLECTION = 'examReviews';
 const safe = (value, max = 10000) => String(value == null ? '' : value).trim().slice(0, max);
 const courseCode = (value) => safe(value, 12).toUpperCase().replace(/[^A-Z0-9]/g, '');
-const validCourse = (value) => /^[A-Z]{2,5}[0-9]{3,4}[A-Z]?$/.test(value);
+const validCourse = (value) => /^[A-Z]{2,5}[0-9]{2,4}[A-Z]?$/.test(value);
 const dateValue = (value) => value && typeof value.toMillis === 'function' ? value.toMillis() : 0;
 const todayLocal = () => {
   const d = new Date(), pad = (v) => String(v).padStart(2, '0');
