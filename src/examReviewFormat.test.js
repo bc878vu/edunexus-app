@@ -93,3 +93,13 @@ test('watermarked review photos never leak a raw storage URL into share text', (
   expect(safePaperUrl({...shared, paperPath:'guest-covers/other.jpg'})).toBe('');
   expect(reviewPhotoUrl({...example, paperPath:'exam-papers/abc/id/paper.pdf', paperUrl:url})).toBe('');
 });
+
+test('clean review photos (watermark applied only on share/download) are recognised', () => {
+  const path = 'guest-covers/review-clean-123e4567-e89b-12d3-a456-426614174000.jpg';
+  const url = 'https://cprpndovdfnkvekewstv.supabase.co/storage/v1/object/public/edunexus-public-files/' + path;
+  const shared = {...example, id:'abc123', paperPath:path, paperUrl:url};
+  expect(safePaperUrl(shared)).toBe(url);
+  expect(reviewPhotoUrl(shared)).toBe(url);
+  expect(examReviewText(shared)).not.toContain(url);
+  expect(examReviewText(shared)).not.toContain('supabase.co');
+});

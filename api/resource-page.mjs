@@ -163,8 +163,10 @@ export default async function handler(req, res) {
     const desc = rv && subj
       ? subj + ' ' + termLabel + ' paper review' + (rv.sharedBy ? ' by ' + rv.sharedBy : '') + (snippet ? ': ' + snippet : '') + ' \u2014 read it on EduNexus.'
       : 'Read real paper reviews by VU students on EduNexus \u2014 paper patterns, important topics, difficulty level and exam tips. Share your own paper review.';
-    // og:image is the review's own watermarked photo when it has one, so
-    // the WhatsApp preview card shows the real paper photo; otherwise the
+    // og:image is the review's own stored photo when it has one, so the
+    // WhatsApp preview card shows the real paper photo (clean for new
+    // uploads — the watermark is applied client-side on share/download,
+    // and this server-rendered preview cannot apply it); otherwise the
     // default reviews image. Same allowlist as safePaperUrl on the client.
     const photoPath = String(rv?.paperPath || '');
     const photoUrl = /^guest-covers\/review-[a-z0-9-]+\.jpg$/.test(photoPath) &&

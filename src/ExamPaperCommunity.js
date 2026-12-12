@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { addDoc, collection, doc, getDoc, getDocs, serverTimestamp, setDoc, Timestamp } from 'firebase/firestore';
-import { CalendarDays, CheckCircle2, ClipboardCopy, Clock3, ExternalLink, FileText, GraduationCap, ImagePlus, MessageCircle, Send, Share2, ShieldAlert, Search, Users, BookOpen, X } from 'lucide-react';
+import { CalendarDays, CheckCircle2, ClipboardCopy, Clock3, Download, ExternalLink, FileText, GraduationCap, ImagePlus, MessageCircle, Send, Share2, ShieldAlert, Search, Users, BookOpen, X } from 'lucide-react';
 import { db, auth } from './firebase-client';
 import { signInAnonymously } from 'firebase/auth';
 import { submitCommunityReview, listCommunityReviews, listLegacyReviews, countCommunityReviews, countLegacyReviews } from './db/examReviews';
@@ -40,15 +40,18 @@ const readError = (error, name) => error?.code === 'permission-denied'
   ? name + ' cannot be loaded with the current database permissions. Please contact the site administrator.'
   : name + ' could not load. Check your connection and retry.';
 
-// Optional review photo (Boss order 2026-12-12): the picture is
-// re-encoded in the browser with ONE light diagonal "EduNexus" watermark
-// burned in at the centre (Boss correction 2026-12-12: "just ak bny ok
-// halka SA nazar ay jo" — a single faint mark, not a repeating pattern),
-// so the shared/downloaded image itself carries the branding. Re-encoding
-// also strips EXIF metadata and guarantees a JPEG whatever the source
-// format was.
+// Optional review photo (Boss orders 2026-12-12): the picture is stored
+// CLEAN — no watermark on the website or in the form preview ("asy
+// watermark show na ho ok website pr"). ONE light diagonal "EduNexus"
+// watermark is applied only when the photo is SHARED or DOWNLOADED
+// ("JB pic review share Kry tb watermark apply ho or ya download pr").
+// Upload still re-encodes in the browser (max 1600px JPEG), which strips
+// EXIF metadata and guarantees a JPEG whatever the source format was.
+// New clean uploads use the guest-covers/review-clean- prefix so they can
+// be told apart from older guest-covers/review- photos, which already
+// carry a burned-in watermark and must not get a second one on share.
 const REVIEW_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
-const watermarkReviewPhoto = (file) => new Promise((resolve, reject) => {
+const encodeReviewPhoto = (file, watermark) => new Promise((resolve, reject) => {
   const url = URL.createObjectURL(file);
   const img = new Image();
   img.onload = () => {
@@ -61,18 +64,20 @@ const watermarkReviewPhoto = (file) => new Promise((resolve, reject) => {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const fontSize = Math.max(28, Math.round(canvas.width / 12));
-      ctx.save();
-      ctx.translate(canvas.width / 2, canvas.height / 2);
-      ctx.rotate(-Math.PI / 7);
-      ctx.font = '700 ' + fontSize + 'px Arial, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(255,255,255,0.20)';
-      ctx.fillText('EduNexus', 2, 2);
-      ctx.fillStyle = 'rgba(79,70,229,0.16)';
-      ctx.fillText('EduNexus', 0, 0);
-      ctx.restore();
+      if (watermark) {
+        const fontSize = Math.max(28, Math.round(canvas.width / 12));
+        ctx.save();
+        ctx.translate(canvas.width / 2, canvas.height / 2);
+        ctx.rotate(-Math.PI / 7);
+        ctx.font = '700 ' + fontSize + 'px Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(255,255,255,0.20)';
+        ctx.fillText('EduNexus', 2, 2);
+        ctx.fillStyle = 'rgba(79,70,229,0.16)';
+        ctx.fillText('EduNexus', 0, 0);
+        ctx.restore();
+      }
       canvas.toBlob((blob) => {
         URL.revokeObjectURL(url);
         if (blob) resolve(blob); else reject(new Error('photo-encode-failed'));
@@ -83,14 +88,26 @@ const watermarkReviewPhoto = (file) => new Promise((resolve, reject) => {
   img.src = url;
 });
 const uploadReviewPhoto = async (file) => {
-  const blob = await watermarkReviewPhoto(file);
-  const path = 'guest-covers/review-' + crypto.randomUUID() + '.jpg';
+  const blob = await encodeReviewPhoto(file, false);
+  const path = 'guest-covers/review-clean-' + crypto.randomUUID() + '.jpg';
   const { error } = await supabase.storage.from('edunexus-public-files')
     .upload(path, blob, { contentType: 'image/jpeg', upsert: false });
   if (error) throw error;
   const { data } = supabase.storage.from('edunexus-public-files').getPublicUrl(path);
   if (!data?.publicUrl) throw new Error('photo-url-failed');
   return { paperName: safe(file.name, 95) || 'paper-photo.jpg', paperPath: path, paperUrl: data.publicUrl };
+};
+// A stored photo is clean (needs the watermark on share/download) only
+// when it was uploaded with the review-clean- prefix. Older review-
+// photos already have the watermark burned in, so they are shared and
+// downloaded exactly as stored — never double-watermarked.
+const reviewPhotoIsClean = (review) =>
+  String(review?.paperPath || '').startsWith('guest-covers/review-clean-');
+const watermarkedReviewPhotoBlob = async (review, photoUrl) => {
+  const response = await fetch(photoUrl);
+  if (!response.ok) throw new Error('Photo fetch failed');
+  const blob = await response.blob();
+  return reviewPhotoIsClean(review) ? encodeReviewPhoto(blob, true) : blob;
 };
 
 function ReviewSubmission({ user, subject, term, onPublished }) {
@@ -229,9 +246,9 @@ function ReviewSubmission({ user, subject, term, onPublished }) {
         <div className="edx-paper-full edx-paper-photo-field">
           <span className="edx-paper-photo-label"><ImagePlus size={15} /> Paper photo (optional)</span>
           {photoPreview
-            ? <div className="edx-paper-photo-preview"><img src={photoPreview} alt="Your paper photo preview" /><span className="edx-paper-photo-watermark" aria-hidden="true">EduNexus</span><button type="button" onClick={clearPhoto} aria-label="Remove photo"><X size={16} /></button></div>
+            ? <div className="edx-paper-photo-preview"><img src={photoPreview} alt="Your paper photo preview" /><button type="button" onClick={clearPhoto} aria-label="Remove photo"><X size={16} /></button></div>
             : <label className="edx-paper-photo-pick">Add a photo of your paper questions<input ref={photoRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={onPhoto} /></label>}
-          <span className="edx-paper-photo-hint">JPG, PNG, WebP or GIF, up to 5MB. An EduNexus watermark is added to the photo before it is shared.</span>
+          <span className="edx-paper-photo-hint">JPG, PNG, WebP or GIF, up to 5MB. The photo is shown clean on EduNexus; a light EduNexus watermark is added only when it is shared or downloaded.</span>
         </div>
       </div>
       <label className="edx-paper-consent"><input type="checkbox" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /><span>I have completed this exam, and my review does not disclose confidential or active examination material. I understand that my display name and review will be publicly visible.</span></label>
@@ -304,7 +321,8 @@ function ReviewCard({ review, user, highlight }) {
   // Share on WhatsApp: when the review has a photo and the device can
   // share files (Web Share API), send the ACTUAL photo as an attachment
   // with the review text as caption (Boss order 2026-12-12: "Real puri
-  // photo ay share ma"). The watermark is already burned into the image.
+  // photo ay share ma"). The stored photo is clean on the website, so
+  // the single light EduNexus watermark is applied here, at share time.
   // Otherwise (desktop / no file-share support / fetch failure) fall back
   // to the WhatsApp text link, which carries the short review link only —
   // never the raw storage URL.
@@ -312,9 +330,7 @@ function ReviewCard({ review, user, highlight }) {
     const photo = reviewPhotoUrl(review);
     if (photo && typeof navigator !== 'undefined' && navigator.canShare && navigator.share) {
       try {
-        const response = await fetch(photo);
-        if (!response.ok) throw new Error('Photo fetch failed');
-        const blob = await response.blob();
+        const blob = await watermarkedReviewPhotoBlob(review, photo);
         const file = new File([blob], 'edunexus-' + (safe(review.subject, 12) || 'paper') + '-review.jpg', { type: blob.type || 'image/jpeg' });
         const caption = text + '\n\nJoin our WhatsApp Channel: ' + EDUNEXUS_WHATSAPP_CHANNEL +
           '\nJoin our WhatsApp Group: ' + EDUNEXUS_WHATSAPP_GROUP_INVITE;
@@ -328,6 +344,38 @@ function ReviewCard({ review, user, highlight }) {
       }
     }
     window.open(shareLink, '_blank', 'noopener,noreferrer');
+  };
+  // Download / full-size view: the website shows the photo clean, so
+  // both hand out the watermarked version (older photos already carry
+  // the mark and are handed out as stored).
+  const downloadPhoto = async () => {
+    const photo = reviewPhotoUrl(review);
+    if (!photo) return;
+    try {
+      const blob = await watermarkedReviewPhotoBlob(review, photo);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'edunexus-' + (safe(review.subject, 12) || 'paper') + '-review.jpg';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    } catch (_) { setNotice('Photo download failed. Check your connection and retry.'); }
+  };
+  const openPhoto = async (event) => {
+    event.preventDefault();
+    const photo = reviewPhotoUrl(review);
+    if (!photo) return;
+    const win = window.open('', '_blank');
+    try {
+      const blob = await watermarkedReviewPhotoBlob(review, photo);
+      const url = URL.createObjectURL(blob);
+      if (win) { win.opener = null; win.location = url; }
+      else window.location = url;
+    } catch (_) {
+      if (win) win.location = photo; else window.open(photo, '_blank', 'noopener,noreferrer');
+    }
   };
   const report = async () => {
     if (!user?.uid || working) { setNotice('Please sign in before reporting a review.'); return; }
@@ -350,9 +398,9 @@ function ReviewCard({ review, user, highlight }) {
     <div className="edx-paper-card-head"><div className="edx-paper-course"><GraduationCap size={18} /><strong>{safe(review.subject, 12)}</strong><span>{review.term === 'midterm' ? 'Midterm' : 'Finalterm'}{review.semester ? ' · ' + safe(review.semester, 20) : ''}</span></div><span className="edx-paper-chip">{legacy ? 'Previous paper' : 'Shared experience'}</span>{highlight && <span className="edx-paper-chip">🔗 Linked review</span>}</div>
     <div className="edx-paper-card-meta"><span><CalendarDays size={15} /> {formatExamDate(review.examDate)}</span>{review.examTime && <span><Clock3 size={15} /> {formatExamTime(review.examTime)}</span>}<span><Users size={15} /> {safe(review.sharedBy, 60) || 'Student'}</span><span className="edx-paper-difficulty">{safe(review.difficulty, 20) || 'Unrated'}</span></div>
     <div className="edx-paper-content">{renderReviewBlocks(displayBlocks)}{photoUrl
-      ? <a className="edx-paper-photo" href={photoUrl} target="_blank" rel="noopener noreferrer"><img src={photoUrl} alt={'Paper shared by ' + (safe(review.sharedBy, 60) || 'a student')} loading="lazy" /></a>
+      ? <a className="edx-paper-photo" href={photoUrl} target="_blank" rel="noopener noreferrer" onClick={openPhoto}><img src={photoUrl} alt={'Paper shared by ' + (safe(review.sharedBy, 60) || 'a student')} loading="lazy" /></a>
       : paperUrl && <a className="edx-paper-file-link" href={paperUrl} target="_blank" rel="noopener noreferrer"><FileText size={16}/> View shared paper ({safe(review.paperName,95) || 'PDF or image'}) <ExternalLink size={14}/></a>}</div>
-    <div className="edx-paper-card-bottom"><div className="edx-paper-card-actions"><button type="button" onClick={copy} className="edx-paper-copy"><ClipboardCopy size={16} /> Copy</button><button type="button" onClick={share} className="edx-paper-whatsapp"><Share2 size={16} /> Share on WhatsApp</button></div></div>
+    <div className="edx-paper-card-bottom"><div className="edx-paper-card-actions"><button type="button" onClick={copy} className="edx-paper-copy"><ClipboardCopy size={16} /> Copy</button><button type="button" onClick={share} className="edx-paper-whatsapp"><Share2 size={16} /> Share on WhatsApp</button>{photoUrl && <button type="button" onClick={downloadPhoto} className="edx-paper-copy"><Download size={16} /> Download photo</button>}</div></div>
     <div className="edx-paper-card-secondary"><button type="button" onClick={report} disabled={working}><ShieldAlert size={14} /> Report</button></div>
     {notice && <p className="edx-paper-notice" role="status">{notice}</p>}
   </article>;
