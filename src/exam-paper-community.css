@@ -212,9 +212,11 @@
 .edx-paper-course span { overflow-wrap: anywhere; }
 .edx-paper-card-meta span { overflow-wrap: anywhere; }
 
-/* Review photo upload + display (2026-12-12): optional paper photo with an
-   EduNexus watermark burned in at upload; the overlay below repeats the
-   branding on the card itself. */
+/* Review photo upload + display (2026-12-12): optional paper photo with ONE
+   light EduNexus watermark burned in at upload. The overlay below is only
+   for the form preview (which shows the original before burn-in) and
+   matches that single faint mark; published cards show the burned-in
+   watermark alone, never a second overlay. */
 .edx-paper-photo-field{display:flex;flex-direction:column;gap:8px;min-width:0}
 .edx-paper-photo-label{display:flex;align-items:center;gap:6px;color:var(--ep-ink);font-size:.84rem;font-weight:760}
 .edx-paper-photo-label svg{display:inline;vertical-align:middle}
@@ -227,5 +229,5 @@
 .edx-paper-photo-preview button{position:absolute;top:8px;right:8px;display:flex;align-items:center;justify-content:center;width:32px;height:32px;border:none;border-radius:50%;background:rgba(15,23,42,.72);color:#fff;cursor:pointer}
 .edx-paper-photo{position:relative;display:block;max-width:560px;border-radius:14px;overflow:hidden;border:1px solid var(--ep-border)}
 .edx-paper-photo img{display:block;width:100%;height:auto;max-height:520px;object-fit:contain;background:#fff}
-.edx-paper-photo-watermark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font-size:clamp(1.6rem,6vw,2.6rem);font-weight:800;letter-spacing:.04em;color:rgba(79,70,229,.20);text-shadow:0 1px 0 rgba(255,255,255,.35);transform:rotate(-24deg) scale(1.6);white-space:nowrap;overflow:hidden}
+.edx-paper-photo-watermark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font-size:clamp(1.4rem,5vw,2.1rem);font-weight:700;letter-spacing:.04em;color:rgba(79,70,229,.16);text-shadow:0 1px 0 rgba(255,255,255,.25);transform:rotate(-25deg);white-space:nowrap;overflow:hidden}
 @media(max-width:700px){.edx-paper-photo{max-width:100%}.edx-paper-photo-preview{max-width:100%}}

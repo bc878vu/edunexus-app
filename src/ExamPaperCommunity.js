@@ -40,11 +40,13 @@ const readError = (error, name) => error?.code === 'permission-denied'
   ? name + ' cannot be loaded with the current database permissions. Please contact the site administrator.'
   : name + ' could not load. Check your connection and retry.';
 
-// Optional review photo (Boss order 2026-12-12, VU Toolkit style): the
-// picture is re-encoded in the browser with a diagonal repeating
-// "EduNexus" watermark burned in, so the shared/downloaded image itself
-// carries the branding — not just a CSS overlay. Re-encoding also strips
-// EXIF metadata and guarantees a JPEG whatever the source format was.
+// Optional review photo (Boss order 2026-12-12): the picture is
+// re-encoded in the browser with ONE light diagonal "EduNexus" watermark
+// burned in at the centre (Boss correction 2026-12-12: "just ak bny ok
+// halka SA nazar ay jo" — a single faint mark, not a repeating pattern),
+// so the shared/downloaded image itself carries the branding. Re-encoding
+// also strips EXIF metadata and guarantees a JPEG whatever the source
+// format was.
 const REVIEW_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 const watermarkReviewPhoto = (file) => new Promise((resolve, reject) => {
   const url = URL.createObjectURL(file);
@@ -59,24 +61,17 @@ const watermarkReviewPhoto = (file) => new Promise((resolve, reject) => {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const fontSize = Math.max(22, Math.round(canvas.width / 14));
+      const fontSize = Math.max(28, Math.round(canvas.width / 12));
       ctx.save();
       ctx.translate(canvas.width / 2, canvas.height / 2);
-      ctx.rotate(-Math.PI / 6);
+      ctx.rotate(-Math.PI / 7);
       ctx.font = '700 ' + fontSize + 'px Arial, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      const stepX = fontSize * 7;
-      const stepY = fontSize * 3.2;
-      const reach = Math.hypot(canvas.width, canvas.height);
-      for (let y = -reach / 2; y <= reach / 2; y += stepY) {
-        for (let x = -reach / 2; x <= reach / 2; x += stepX) {
-          ctx.fillStyle = 'rgba(255,255,255,0.34)';
-          ctx.fillText('EduNexus', x + 2, y + 2);
-          ctx.fillStyle = 'rgba(79,70,229,0.30)';
-          ctx.fillText('EduNexus', x, y);
-        }
-      }
+      ctx.fillStyle = 'rgba(255,255,255,0.20)';
+      ctx.fillText('EduNexus', 2, 2);
+      ctx.fillStyle = 'rgba(79,70,229,0.16)';
+      ctx.fillText('EduNexus', 0, 0);
       ctx.restore();
       canvas.toBlob((blob) => {
         URL.revokeObjectURL(url);
@@ -355,7 +350,7 @@ function ReviewCard({ review, user, highlight }) {
     <div className="edx-paper-card-head"><div className="edx-paper-course"><GraduationCap size={18} /><strong>{safe(review.subject, 12)}</strong><span>{review.term === 'midterm' ? 'Midterm' : 'Finalterm'}{review.semester ? ' · ' + safe(review.semester, 20) : ''}</span></div><span className="edx-paper-chip">{legacy ? 'Previous paper' : 'Shared experience'}</span>{highlight && <span className="edx-paper-chip">🔗 Linked review</span>}</div>
     <div className="edx-paper-card-meta"><span><CalendarDays size={15} /> {formatExamDate(review.examDate)}</span>{review.examTime && <span><Clock3 size={15} /> {formatExamTime(review.examTime)}</span>}<span><Users size={15} /> {safe(review.sharedBy, 60) || 'Student'}</span><span className="edx-paper-difficulty">{safe(review.difficulty, 20) || 'Unrated'}</span></div>
     <div className="edx-paper-content">{renderReviewBlocks(displayBlocks)}{photoUrl
-      ? <a className="edx-paper-photo" href={photoUrl} target="_blank" rel="noopener noreferrer"><img src={photoUrl} alt={'Paper shared by ' + (safe(review.sharedBy, 60) || 'a student')} loading="lazy" /><span className="edx-paper-photo-watermark" aria-hidden="true">EduNexus</span></a>
+      ? <a className="edx-paper-photo" href={photoUrl} target="_blank" rel="noopener noreferrer"><img src={photoUrl} alt={'Paper shared by ' + (safe(review.sharedBy, 60) || 'a student')} loading="lazy" /></a>
       : paperUrl && <a className="edx-paper-file-link" href={paperUrl} target="_blank" rel="noopener noreferrer"><FileText size={16}/> View shared paper ({safe(review.paperName,95) || 'PDF or image'}) <ExternalLink size={14}/></a>}</div>
     <div className="edx-paper-card-bottom"><div className="edx-paper-card-actions"><button type="button" onClick={copy} className="edx-paper-copy"><ClipboardCopy size={16} /> Copy</button><button type="button" onClick={share} className="edx-paper-whatsapp"><Share2 size={16} /> Share on WhatsApp</button></div></div>
     <div className="edx-paper-card-secondary"><button type="button" onClick={report} disabled={working}><ShieldAlert size={14} /> Report</button></div>
