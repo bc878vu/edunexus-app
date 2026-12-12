@@ -54,6 +54,11 @@
   ],
   "redirects": [
     {
+      "source": "/articles/read/DF0NYAOBXGzcIWyCpNrx/:slug*",
+      "destination": "/articles/read/69a5add9-15e4-4a20-bed7-84511389fc3b/how-to-calculate-your-cgpa-at-vu-2026-guide",
+      "permanent": true
+    },
+    {
       "source": "/articles/read/ca367909-f895-4808-934f-a23f7d2b2065/how-to-prepare-for-vu-final-term-exams-a-complete-study-plan",
       "destination": "/articles/read/5d23ada8-c04b-4f89-865b-a431fab91408/how-to-prepare-for-vu-final-term-exams-a-smart-plan",
       "permanent": true
