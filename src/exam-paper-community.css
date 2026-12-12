@@ -211,3 +211,21 @@
 .edx-paper-course { min-width: 0; }
 .edx-paper-course span { overflow-wrap: anywhere; }
 .edx-paper-card-meta span { overflow-wrap: anywhere; }
+
+/* Review photo upload + display (2026-12-12): optional paper photo with an
+   EduNexus watermark burned in at upload; the overlay below repeats the
+   branding on the card itself. */
+.edx-paper-photo-field{display:flex;flex-direction:column;gap:8px;min-width:0}
+.edx-paper-photo-label{display:flex;align-items:center;gap:6px;color:var(--ep-ink);font-size:.84rem;font-weight:760}
+.edx-paper-photo-label svg{display:inline;vertical-align:middle}
+.edx-paper-photo-pick{display:flex;align-items:center;justify-content:center;min-height:64px;padding:14px;border:1.5px dashed var(--ep-border);border-radius:12px;color:var(--ep-ink);font-size:.9rem;font-weight:650;cursor:pointer;text-align:center;background:var(--ep-surface)}
+.edx-paper-photo-pick:hover{border-color:#818cf8}
+.edx-paper-photo-pick input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.edx-paper-photo-hint{color:#8993a7;font-size:.78rem;font-weight:400}
+.edx-paper-photo-preview{position:relative;max-width:340px;border-radius:12px;overflow:hidden;border:1px solid var(--ep-border)}
+.edx-paper-photo-preview img{display:block;width:100%;height:auto;max-height:300px;object-fit:cover}
+.edx-paper-photo-preview button{position:absolute;top:8px;right:8px;display:flex;align-items:center;justify-content:center;width:32px;height:32px;border:none;border-radius:50%;background:rgba(15,23,42,.72);color:#fff;cursor:pointer}
+.edx-paper-photo{position:relative;display:block;max-width:560px;border-radius:14px;overflow:hidden;border:1px solid var(--ep-border)}
+.edx-paper-photo img{display:block;width:100%;height:auto;max-height:520px;object-fit:contain;background:#fff}
+.edx-paper-photo-watermark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font-size:clamp(1.6rem,6vw,2.6rem);font-weight:800;letter-spacing:.04em;color:rgba(79,70,229,.20);text-shadow:0 1px 0 rgba(255,255,255,.35);transform:rotate(-24deg) scale(1.6);white-space:nowrap;overflow:hidden}
+@media(max-width:700px){.edx-paper-photo{max-width:100%}.edx-paper-photo-preview{max-width:100%}}

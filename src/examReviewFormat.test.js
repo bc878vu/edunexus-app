@@ -1,4 +1,4 @@
-import { examReviewText, formatExamDate, formatExamTime, whatsAppReviewUrl, safePaperUrl, EXAM_REVIEW_URL, EDUNEXUS_WHATSAPP_GROUP } from './examReviewFormat';
+import { examReviewText, formatExamDate, formatExamTime, whatsAppReviewUrl, safePaperUrl, reviewPhotoUrl, EXAM_REVIEW_URL, EDUNEXUS_WHATSAPP_GROUP } from './examReviewFormat';
 
 const example = {
   subject: 'CS101', term: 'finalterm', semester: 'Spring 2026',
@@ -73,4 +73,18 @@ test('only EduNexus Firebase paper links appear in review copies', () => {
   expect(safePaperUrl({...shared, paperUrl:'javascript:alert(1)'})).toBe('');
   expect(safePaperUrl({...shared, paperUrl:'https://example.com/not-a-paper'})).toBe('');
   expect(examReviewText({...shared, paperUrl:'https://example.com/not-a-paper'})).not.toContain('*Shared paper:*');
+});
+
+test('watermarked review photos in the Supabase public bucket are shared', () => {
+  const path = 'guest-covers/review-123e4567-e89b-12d3-a456-426614174000.jpg';
+  const url = 'https://cprpndovdfnkvekewstv.supabase.co/storage/v1/object/public/edunexus-public-files/' + path;
+  const shared = {...example, paperPath:path, paperUrl:url};
+  expect(safePaperUrl(shared)).toBe(url);
+  expect(reviewPhotoUrl(shared)).toBe(url);
+  expect(examReviewText(shared)).toContain('*Shared photo:*');
+  expect(examReviewText(shared)).toContain(url);
+  // Mismatched host or path must not pass.
+  expect(safePaperUrl({...shared, paperUrl:'https://example.com/storage/v1/object/public/edunexus-public-files/' + path})).toBe('');
+  expect(safePaperUrl({...shared, paperPath:'guest-covers/other.jpg'})).toBe('');
+  expect(reviewPhotoUrl({...example, paperPath:'exam-papers/abc/id/paper.pdf', paperUrl:url})).toBe('');
 });

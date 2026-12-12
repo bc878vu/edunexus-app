@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { addDoc, collection, doc, getDoc, getDocs, serverTimestamp, setDoc, Timestamp } from 'firebase/firestore';
-import { CalendarDays, CheckCircle2, ClipboardCopy, Clock3, ExternalLink, FileText, GraduationCap, MessageCircle, Send, Share2, ShieldAlert, Search, Users, BookOpen } from 'lucide-react';
+import { CalendarDays, CheckCircle2, ClipboardCopy, Clock3, ExternalLink, FileText, GraduationCap, ImagePlus, MessageCircle, Send, Share2, ShieldAlert, Search, Users, BookOpen, X } from 'lucide-react';
 import { db, auth } from './firebase-client';
 import { signInAnonymously } from 'firebase/auth';
 import { submitCommunityReview, listCommunityReviews, listLegacyReviews, countCommunityReviews, countLegacyReviews } from './db/examReviews';
-import { examReviewText, formatExamDate, formatExamTime, safePaperUrl, whatsAppReviewUrl, shortReviewCode, EDUNEXUS_WHATSAPP_CHANNEL, EDUNEXUS_WHATSAPP_GROUP_INVITE } from './examReviewFormat';
+import { supabase } from './db/_common.js';
+import { examReviewText, formatExamDate, formatExamTime, safePaperUrl, reviewPhotoUrl, whatsAppReviewUrl, shortReviewCode, EDUNEXUS_WHATSAPP_CHANNEL, EDUNEXUS_WHATSAPP_GROUP_INVITE } from './examReviewFormat';
 import { formatReviewBlocks, stripReviewLeadIns } from './reviewTextFormat';
 import NotFoundHelp from './NotFoundHelp';
 import RichContent from './RichContent';
@@ -39,9 +40,89 @@ const readError = (error, name) => error?.code === 'permission-denied'
   ? name + ' cannot be loaded with the current database permissions. Please contact the site administrator.'
   : name + ' could not load. Check your connection and retry.';
 
+// Optional review photo (Boss order 2026-12-12, VU Toolkit style): the
+// picture is re-encoded in the browser with a diagonal repeating
+// "EduNexus" watermark burned in, so the shared/downloaded image itself
+// carries the branding — not just a CSS overlay. Re-encoding also strips
+// EXIF metadata and guarantees a JPEG whatever the source format was.
+const REVIEW_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+const watermarkReviewPhoto = (file) => new Promise((resolve, reject) => {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    try {
+      const scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const fontSize = Math.max(22, Math.round(canvas.width / 14));
+      ctx.save();
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate(-Math.PI / 6);
+      ctx.font = '700 ' + fontSize + 'px Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const stepX = fontSize * 7;
+      const stepY = fontSize * 3.2;
+      const reach = Math.hypot(canvas.width, canvas.height);
+      for (let y = -reach / 2; y <= reach / 2; y += stepY) {
+        for (let x = -reach / 2; x <= reach / 2; x += stepX) {
+          ctx.fillStyle = 'rgba(255,255,255,0.34)';
+          ctx.fillText('EduNexus', x + 2, y + 2);
+          ctx.fillStyle = 'rgba(79,70,229,0.30)';
+          ctx.fillText('EduNexus', x, y);
+        }
+      }
+      ctx.restore();
+      canvas.toBlob((blob) => {
+        URL.revokeObjectURL(url);
+        if (blob) resolve(blob); else reject(new Error('photo-encode-failed'));
+      }, 'image/jpeg', 0.85);
+    } catch (err) { URL.revokeObjectURL(url); reject(err); }
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('photo-decode-failed')); };
+  img.src = url;
+});
+const uploadReviewPhoto = async (file) => {
+  const blob = await watermarkReviewPhoto(file);
+  const path = 'guest-covers/review-' + crypto.randomUUID() + '.jpg';
+  const { error } = await supabase.storage.from('edunexus-public-files')
+    .upload(path, blob, { contentType: 'image/jpeg', upsert: false });
+  if (error) throw error;
+  const { data } = supabase.storage.from('edunexus-public-files').getPublicUrl(path);
+  if (!data?.publicUrl) throw new Error('photo-url-failed');
+  return { paperName: safe(file.name, 95) || 'paper-photo.jpg', paperPath: path, paperUrl: data.publicUrl };
+};
+
 function ReviewSubmission({ user, subject, term, onPublished }) {
   const [form, setForm] = useState(() => defaultForm(subject, term));
   const [agreed, setAgreed] = useState(false);
+  const [photo, setPhoto] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState('');
+  const photoRef = useRef(null);
+  const clearPhoto = () => {
+    if (photoPreview) { try { URL.revokeObjectURL(photoPreview); } catch (_) {} }
+    setPhoto(null); setPhotoPreview('');
+    if (photoRef.current) photoRef.current.value = '';
+  };
+  const onPhoto = (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const ext = String(f.name || '').split('.').pop().toLowerCase();
+    if (!['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext) || !String(f.type || '').startsWith('image/')) {
+      setError('Please choose a picture file (JPG, PNG, WebP or GIF).'); e.target.value = ''; return;
+    }
+    if (f.size > REVIEW_PHOTO_MAX_BYTES) {
+      setError('Picture must be 5MB or smaller.'); e.target.value = ''; return;
+    }
+    setError('');
+    if (photoPreview) { try { URL.revokeObjectURL(photoPreview); } catch (_) {} }
+    setPhoto(f); setPhotoPreview(URL.createObjectURL(f));
+  };
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -101,7 +182,16 @@ function ReviewSubmission({ user, subject, term, onPublished }) {
       // Write through the Supabase-primary adapter (with Firestore fallback)
       // so the review appears in the app's listing, which reads Supabase first.
       // The Firebase UID is used for userId to satisfy Firestore rules.
+      let photoFields = {};
+      if (photo) {
+        try { photoFields = await uploadReviewPhoto(photo); }
+        catch (_) {
+          setError('Your photo could not be uploaded. Check your connection and try again, or remove the photo and publish without it. Your review text is still here.');
+          return;
+        }
+      }
       await submitCommunityReview({
+        ...photoFields,
         userId: fbUid, subject: code, term: form.term,
         semester: form.semesterSeason + ' ' + form.semesterYear,
         examDate: form.examDate, examTime: form.examTime,
@@ -112,7 +202,7 @@ function ReviewSubmission({ user, subject, term, onPublished }) {
       setNotice('Your review is now published. Students can read and share it below.');
       if (onPublished) onPublished(code, form.term);
       setForm((prev) => ({ ...defaultForm('', prev.term), semesterYear: prev.semesterYear }));
-      setAgreed(false);
+      setAgreed(false); clearPhoto();
     } catch (err) {
       const msg = String(err?.message || '');
       setError(msg.startsWith('duplicate:')
@@ -141,6 +231,13 @@ function ReviewSubmission({ user, subject, term, onPublished }) {
         <label>Exam difficulty <select value={form.difficulty} onChange={(e) => update('difficulty', e.target.value)}><option value="easy">Easy</option><option value="moderate">Moderate</option><option value="challenging">Challenging</option></select></label>
         <label className="edx-paper-full">Main topics (optional) <input maxLength={400} placeholder="e.g. important definitions, lecture topics or general preparation tips" value={form.topics} onChange={(e) => update('topics', e.target.value)} /></label>
         <label className="edx-paper-full">Your paper experience and study tips <textarea required minLength={20} maxLength={REVIEW_CHAR_LIMIT} rows={10} placeholder="What topics came up? What would you suggest other students revise?" value={form.summary} onChange={(e) => update('summary', e.target.value)} /><span className="edx-paper-count">{countReviewWords(form.summary).toLocaleString()} / 10,000 words</span></label>
+        <div className="edx-paper-full edx-paper-photo-field">
+          <span className="edx-paper-photo-label"><ImagePlus size={15} /> Paper photo (optional)</span>
+          {photoPreview
+            ? <div className="edx-paper-photo-preview"><img src={photoPreview} alt="Your paper photo preview" /><span className="edx-paper-photo-watermark" aria-hidden="true">EduNexus</span><button type="button" onClick={clearPhoto} aria-label="Remove photo"><X size={16} /></button></div>
+            : <label className="edx-paper-photo-pick">Add a photo of your paper questions<input ref={photoRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={onPhoto} /></label>}
+          <span className="edx-paper-photo-hint">JPG, PNG, WebP or GIF, up to 5MB. An EduNexus watermark is added to the photo before it is shared.</span>
+        </div>
       </div>
       <label className="edx-paper-consent"><input type="checkbox" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /><span>I have completed this exam, and my review does not disclose confidential or active examination material. I understand that my display name and review will be publicly visible.</span></label>
       {error && <div className="edx-paper-alert" role="alert">{error}</div>}
@@ -225,10 +322,13 @@ function ReviewCard({ review, user, highlight }) {
   };
   const legacy = review.collectionName === LEGACY_COLLECTION;
   const paperUrl = safePaperUrl(review);
+  const photoUrl = reviewPhotoUrl(review);
   return <article ref={cardRef} id={'edx-review-' + review.id} className="edx-paper-card" style={highlight ? { outline: '3px solid #6366f1', outlineOffset: '2px' } : undefined}>
     <div className="edx-paper-card-head"><div className="edx-paper-course"><GraduationCap size={18} /><strong>{safe(review.subject, 12)}</strong><span>{review.term === 'midterm' ? 'Midterm' : 'Finalterm'}{review.semester ? ' · ' + safe(review.semester, 20) : ''}</span></div><span className="edx-paper-chip">{legacy ? 'Previous paper' : 'Shared experience'}</span>{highlight && <span className="edx-paper-chip">🔗 Linked review</span>}</div>
     <div className="edx-paper-card-meta"><span><CalendarDays size={15} /> {formatExamDate(review.examDate)}</span>{review.examTime && <span><Clock3 size={15} /> {formatExamTime(review.examTime)}</span>}<span><Users size={15} /> {safe(review.sharedBy, 60) || 'Student'}</span><span className="edx-paper-difficulty">{safe(review.difficulty, 20) || 'Unrated'}</span></div>
-    <div className="edx-paper-content">{renderReviewBlocks(displayBlocks)}{paperUrl && <a className="edx-paper-file-link" href={paperUrl} target="_blank" rel="noopener noreferrer"><FileText size={16}/> View shared paper ({safe(review.paperName,95) || 'PDF or image'}) <ExternalLink size={14}/></a>}</div>
+    <div className="edx-paper-content">{renderReviewBlocks(displayBlocks)}{photoUrl
+      ? <a className="edx-paper-photo" href={photoUrl} target="_blank" rel="noopener noreferrer"><img src={photoUrl} alt={'Paper shared by ' + (safe(review.sharedBy, 60) || 'a student')} loading="lazy" /><span className="edx-paper-photo-watermark" aria-hidden="true">EduNexus</span></a>
+      : paperUrl && <a className="edx-paper-file-link" href={paperUrl} target="_blank" rel="noopener noreferrer"><FileText size={16}/> View shared paper ({safe(review.paperName,95) || 'PDF or image'}) <ExternalLink size={14}/></a>}</div>
     <div className="edx-paper-card-bottom"><div className="edx-paper-card-actions"><button type="button" onClick={copy} className="edx-paper-copy"><ClipboardCopy size={16} /> Copy</button><a href={shareLink} target="_blank" rel="noopener noreferrer" className="edx-paper-whatsapp"><Share2 size={16} /> Share on WhatsApp</a></div></div>
     <div className="edx-paper-card-secondary"><button type="button" onClick={report} disabled={working}><ShieldAlert size={14} /> Report</button></div>
     {notice && <p className="edx-paper-notice" role="status">{notice}</p>}

@@ -36,15 +36,26 @@ export const formatExamTime = (value) => {
   return String(hour % 12 || 12) + ':' + match[2] + (hour >= 12 ? ' PM' : ' AM');
 };
 
-// Only link to a hosted paper file in the EduNexus Firebase Storage bucket.
+// Only link to a hosted paper file in EduNexus storage: legacy Firebase
+// Storage papers, or a review photo uploaded to the Supabase public bucket
+// under guest-covers/review-*.jpg (watermarked at upload time).
 export const safePaperUrl = (review) => {
-  if (!String(review?.paperPath || '').startsWith('exam-papers/')) return '';
+  const path = String(review?.paperPath || '');
   try {
     const url = new URL(review?.paperUrl || '');
-    return url.protocol === 'https:' && url.hostname === 'firebasestorage.googleapis.com' &&
-      url.pathname.startsWith('/v0/b/edunexus-live-e0b84.firebasestorage.app/o/') ? url.href : '';
+    if (url.protocol !== 'https:') return '';
+    if (path.startsWith('exam-papers/') && url.hostname === 'firebasestorage.googleapis.com' &&
+      url.pathname.startsWith('/v0/b/edunexus-live-e0b84.firebasestorage.app/o/')) return url.href;
+    if (/^guest-covers\/review-[a-z0-9-]+\.jpg$/.test(path) &&
+      url.hostname === 'cprpndovdfnkvekewstv.supabase.co' &&
+      url.pathname === '/storage/v1/object/public/edunexus-public-files/' + path) return url.href;
+    return '';
   } catch (_) { return ''; }
 };
+
+// A review photo (vs a legacy paper file): shown as an image on the card.
+export const reviewPhotoUrl = (review) =>
+  String(review?.paperPath || '').startsWith('guest-covers/review-') ? safePaperUrl(review) : '';
 
 export const examReviewText = (review) => {
   const course = String(review.subject || '').trim().toUpperCase() || 'Not provided';
@@ -70,7 +81,7 @@ export const examReviewText = (review) => {
     '> EduNexus',
     ...(topics ? ['*Main Topics:* ' + topics] : []),
     body,
-    ...(safePaperUrl(review) ? ['', '*Shared paper:*', safePaperUrl(review)] : []),
+    ...(safePaperUrl(review) ? ['', reviewPhotoUrl(review) ? '*Shared photo:*' : '*Shared paper:*', safePaperUrl(review)] : []),
     '> EduNexus',
     '',
     ...(review.id ? ['View this review 👇', 'https://edunexus-app.vercel.app/r/' + shortReviewCode(review.id), ''] : []),
