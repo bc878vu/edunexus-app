@@ -54,6 +54,11 @@
   ],
   "redirects": [
     {
+      "source": "/articles/read/ca367909-f895-4808-934f-a23f7d2b2065/how-to-prepare-for-vu-final-term-exams-a-complete-study-plan",
+      "destination": "/articles/read/5d23ada8-c04b-4f89-865b-a431fab91408/how-to-prepare-for-vu-final-term-exams-a-smart-plan",
+      "permanent": true
+    },
+    {
       "source": "/articles/read/e0f070ee-dcc1-4a25-ba3b-94fd9bf77a44/cs619-new-project-selection-fall-2026-dates-rules-and-how-to-select",
       "destination": "/articles/read/c5c5d0b6-d5ba-492b-82e6-04154b1baeba/cs619-final-year-project-complete-guide-eligibility-group-vs-solo-deliverables-v",
       "permanent": true
