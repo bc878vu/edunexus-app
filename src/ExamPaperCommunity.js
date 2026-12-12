@@ -65,16 +65,16 @@ const encodeReviewPhoto = (file, watermark) => new Promise((resolve, reject) => 
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
       if (watermark) {
-        const fontSize = Math.max(28, Math.round(canvas.width / 12));
+        const fontSize = Math.max(36, Math.round(canvas.width / 9));
         ctx.save();
         ctx.translate(canvas.width / 2, canvas.height / 2);
         ctx.rotate(-Math.PI / 7);
         ctx.font = '700 ' + fontSize + 'px Arial, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = 'rgba(255,255,255,0.20)';
-        ctx.fillText('EduNexus', 2, 2);
-        ctx.fillStyle = 'rgba(79,70,229,0.16)';
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        ctx.fillText('EduNexus', 3, 3);
+        ctx.fillStyle = 'rgba(79,70,229,0.32)';
         ctx.fillText('EduNexus', 0, 0);
         ctx.restore();
       }
@@ -97,17 +97,27 @@ const uploadReviewPhoto = async (file) => {
   if (!data?.publicUrl) throw new Error('photo-url-failed');
   return { paperName: safe(file.name, 95) || 'paper-photo.jpg', paperPath: path, paperUrl: data.publicUrl };
 };
-// A stored photo is clean (needs the watermark on share/download) only
-// when it was uploaded with the review-clean- prefix. Older review-
-// photos already have the watermark burned in, so they are shared and
-// downloaded exactly as stored — never double-watermarked.
-const reviewPhotoIsClean = (review) =>
-  String(review?.paperPath || '').startsWith('guest-covers/review-clean-');
+// Share/download ALWAYS hand out a watermarked copy (Boss complaint
+// 2026-12-12: "download pr apply ni ho ra watermark na share pr"). The
+// old clean/old prefix split skipped the mark for pre-clean photos —
+// most of those carry no EduNexus mark at all, so nothing appeared.
+// One clear-but-light diagonal mark is applied here every time; the
+// stored photo stays clean on the website.
 const watermarkedReviewPhotoBlob = async (review, photoUrl) => {
   const response = await fetch(photoUrl);
   if (!response.ok) throw new Error('Photo fetch failed');
   const blob = await response.blob();
-  return reviewPhotoIsClean(review) ? encodeReviewPhoto(blob, true) : blob;
+  return encodeReviewPhoto(blob, true);
+};
+const saveBlobAsFile = (blob, filename) => {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
 };
 
 function ReviewSubmission({ user, subject, term, onPublished }) {
@@ -328,19 +338,29 @@ function ReviewCard({ review, user, highlight }) {
   // never the raw storage URL.
   const share = async () => {
     const photo = reviewPhotoUrl(review);
-    if (photo && typeof navigator !== 'undefined' && navigator.canShare && navigator.share) {
+    const caption = text + '\n\nJoin our WhatsApp Channel: ' + EDUNEXUS_WHATSAPP_CHANNEL +
+      '\nJoin our WhatsApp Group: ' + EDUNEXUS_WHATSAPP_GROUP_INVITE;
+    if (photo) {
       try {
         const blob = await watermarkedReviewPhotoBlob(review, photo);
-        const file = new File([blob], 'edunexus-' + (safe(review.subject, 12) || 'paper') + '-review.jpg', { type: blob.type || 'image/jpeg' });
-        const caption = text + '\n\nJoin our WhatsApp Channel: ' + EDUNEXUS_WHATSAPP_CHANNEL +
-          '\nJoin our WhatsApp Group: ' + EDUNEXUS_WHATSAPP_GROUP_INVITE;
-        if (navigator.canShare({ files: [file] })) {
+        const filename = 'edunexus-' + (safe(review.subject, 12) || 'paper') + '-review.jpg';
+        const file = new File([blob], filename, { type: blob.type || 'image/jpeg' });
+        if (typeof navigator !== 'undefined' && navigator.canShare && navigator.share &&
+            navigator.canShare({ files: [file] })) {
           await navigator.share({ files: [file], text: caption });
           return;
         }
+        // No file-share support: hand over the WATERMARKED photo as a
+        // download and copy the caption, so it can be attached manually
+        // in WhatsApp — never a clean photo, never just a text link.
+        saveBlobAsFile(blob, filename);
+        try { await navigator.clipboard?.writeText(caption); } catch (_) {}
+        setNotice('Watermarked photo downloaded and review text copied — attach the photo in WhatsApp and paste the text.');
+        return;
       } catch (error) {
         if (error && error.name === 'AbortError') return; // user cancelled the share sheet
-        // Any other failure falls through to the text-link share below.
+        setNotice('Photo share failed. Use Download photo, then attach it in WhatsApp.');
+        return;
       }
     }
     window.open(shareLink, '_blank', 'noopener,noreferrer');
@@ -353,14 +373,8 @@ function ReviewCard({ review, user, highlight }) {
     if (!photo) return;
     try {
       const blob = await watermarkedReviewPhotoBlob(review, photo);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'edunexus-' + (safe(review.subject, 12) || 'paper') + '-review.jpg';
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      saveBlobAsFile(blob, 'edunexus-' + (safe(review.subject, 12) || 'paper') + '-review.jpg');
+      setNotice('Watermarked photo downloaded.');
     } catch (_) { setNotice('Photo download failed. Check your connection and retry.'); }
   };
   const openPhoto = async (event) => {
@@ -374,7 +388,8 @@ function ReviewCard({ review, user, highlight }) {
       if (win) { win.opener = null; win.location = url; }
       else window.location = url;
     } catch (_) {
-      if (win) win.location = photo; else window.open(photo, '_blank', 'noopener,noreferrer');
+      if (win) win.close();
+      setNotice('Photo could not be prepared. Check your connection and retry.');
     }
   };
   const report = async () => {
