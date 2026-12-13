@@ -4,7 +4,7 @@ import { storage } from './firebase-client';
 import { getBlob, ref as storageRef } from 'firebase/storage';
 import { USE_SUPABASE, supabase } from './supabase-client';
 import { ADMIN_EMAIL } from './adminSession';
-import { listFiles, listFilesBySubjects, searchFiles, getFile, getMetaDoc, setMetaDoc, bumpFolderCount, deleteFile, subscribeFiles, subscribeMetaDoc } from './db/files';
+import { listFiles, listFilesBySubjects, searchFiles, getFile, getMetaDoc, subscribeFiles, subscribeMetaDoc } from './db/files';
 import { listReviews, addReview, updateReview, deleteReview, reportReview as reportReviewRecord, listReviewReports, refreshRatingSummary, subscribeReviews } from './db/reviews';
 import './academic-hub-pro.css';
 import './academic-hub-v2.css';
@@ -14,7 +14,6 @@ import { routeParamsFromPath } from './app-routes.mjs';
 import NotFoundHelp from './NotFoundHelp';
 import { useConfirm } from './ConfirmDialog';
 import { ensureAnon } from './db/auth';
-const AcademicAdminUploader = React.lazy(() => import('./AcademicAdminUploader'));
 
 const DEFAULT_SUBJECTS = ['PHY101', 'CS101', 'MGT101', 'ENG101', 'CS201', 'MTH101', 'ISL201', 'PAK301'];
 const EDITORIAL_GUIDES = [
@@ -947,7 +946,7 @@ const fallbackCopy = (text, done) => {
   } catch (_) { /* clipboard unavailable */ }
 };
 
-const ResourceCard = React.memo(function ResourceCard({ file, isAdmin, onDelete, onPreview, onReviews, onDownload, downloadStatus }) {
+const ResourceCard = React.memo(function ResourceCard({ file, onPreview, onReviews, onDownload, downloadStatus }) {
   const links = fileLinks(file);
   const title = nameOf(file);
   const [copied, setCopied] = useState(false);
@@ -962,12 +961,11 @@ const ResourceCard = React.memo(function ResourceCard({ file, isAdmin, onDelete,
         <button type="button" className="ah-secondary" onClick={() => onReviews(file)}><Star size={16} /> Reviews</button>
         <button type="button" className="ah-secondary" onClick={() => copyPreviewLink(file, setCopied)} title="Copy preview link with this file's title and description"><Link size={16} /> {copied ? 'Copied!' : 'Copy link'}</button>
         {links.source ? <a className="ah-primary" href={links.download} download={links.direct ? safeFileName(file) : undefined} rel="noopener noreferrer" onClick={(e) => onDownload(e, file, links)}>{links.kind === "folder" || links.kind === "external-link" ? <ExternalLink size={16} /> : <Download size={16} />}{links.kind === "folder" ? "Open folder" : links.kind === "external-link" ? "Open resource" : "Download"}</a> : <span className="ah-muted">File link unavailable</span>}
-        {isAdmin && <button type="button" className="ah-delete" onClick={() => onDelete(file)} aria-label={'Delete ' + title}>Delete</button>}
       </div>
       {downloadStatus && <p className="ah-note" role="status">{downloadStatus}</p>}
     </div>
   </article>;
-}, (prev, next) => prev.file === next.file && prev.isAdmin === next.isAdmin && prev.downloadStatus === next.downloadStatus);
+}, (prev, next) => prev.file === next.file && prev.downloadStatus === next.downloadStatus);
 
 const guidance = [
   { icon: '01', title: 'Build a subject-wise study library', body: 'Start with the course code used in your learning management system and keep lecture notes, handouts, summaries and practice material together. A subject folder provides a predictable place to return to whenever you revise. If a folder currently has no uploaded resources, it remains available so new material can be added without changing how students navigate the library.' },
@@ -987,7 +985,6 @@ export default function AcademicHubPro({ user, isAdmin = false, showToast }) {
   const [subjectFiles, setSubjectFiles] = useState([]);
   const [folders, setFolders] = useState([]);
   const [folderCounts, setFolderCounts] = useState({});
-  const [recalcArmed, setRecalcArmed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
@@ -1330,29 +1327,6 @@ export default function AcademicHubPro({ user, isAdmin = false, showToast }) {
   // meta/folders.fileCounts map; search filters the loaded batch and the
   // user can "Load more resources" for deeper results. Server-side search
   // arrives with the Supabase migration (Postgres FTS).
-  const del = async (file) => {
-    if (!isAdmin) return;
-    requestConfirm({
-      message: 'Delete this file record from the Academic Hub?',
-      confirmLabel: 'Delete',
-      danger: true,
-      onConfirm: async () => {
-        try {
-          const subjKey = String(file.subject || '').trim();
-          await deleteFile(file.id);
-          if (subjKey) {
-            try { await bumpFolderCount(subjKey, -1); } catch (_) {}
-          }
-          setOlder((prev) => prev.filter((f) => f.id !== file.id));
-          setLatest((prev) => prev.filter((f) => f.id !== file.id));
-          // Functional update: the memoized ResourceCard may hold an older
-          // onDelete closure, so never read selectedId from the closure here.
-          setSelectedId((prev) => (prev === file.id ? '' : prev));
-          if (showToast) showToast('File record deleted.', 'info');
-        } catch (_) { if (showToast) showToast('File deletion failed.', 'error'); }
-      },
-    });
-  };
   const download = (event, file, links) => {
     if (!links.source) { event.preventDefault(); return; }
     const note = file.sourceType === 'supabase-storage' ? 'Your file download is being prepared. Please check browser download permissions if it does not start.' : file.sourceType === 'firebase-storage' ? 'Downloading the uploaded file. If it does not start, check browser download permissions.' : links.direct ? 'Download requested. The file host may still require sharing permission or confirmation.' : 'Opening the file host. This host may display the file rather than download it directly.';
@@ -1369,22 +1343,7 @@ export default function AcademicHubPro({ user, isAdmin = false, showToast }) {
 
 
 
-    {reviewIsAdmin(user, isAdmin) && <React.Suspense fallback={<p className="ah-note" role="status">Opening secure upload workspace…</p>}><AcademicAdminUploader user={user} subjects={subjects} initialSubject={activeCode || subject} onUploaded={(code) => { setSearch(''); setFormat('all'); openSubject(code); }} /></React.Suspense>}
 
-    {reviewIsAdmin(user, isAdmin) && <div className="ah-admin-tools" style={{margin:'12px 0'}}><button type="button" className="ah-secondary" onClick={async () => {
-      if (!recalcArmed) { setRecalcArmed(true); if (showToast) showToast('Click "Recalculate folder counts" again to confirm. This reads all file records once.', 'info'); return; }
-      setRecalcArmed(false);
-      try {
-        // Full-library scan for the one-time backfill (the adapter has no
-        // unbounded iterator, so this reads one large page; the library is
-        // in the hundreds of files).
-        const { items } = await listFiles({ limit: 10000, activeOnly: false });
-        const counts = {};
-        items.forEach((f) => { const k = String(f.subject || '').trim(); if (k) counts[k] = (counts[k] || 0) + 1; });
-        await setMetaDoc('folders', { fileCounts: counts });
-        if (showToast) showToast('Folder counts recalculated: ' + items.length + ' files across ' + Object.keys(counts).length + ' folders.', 'success');
-      } catch (e) { if (showToast) showToast('Count recalculation failed: ' + (e?.message || 'error'), 'error'); }
-    }}><FolderOpen size={16} /> {recalcArmed ? 'Click again to confirm recalculation' : 'Recalculate folder counts'}</button></div>}
 
     <section id="academic-library" ref={libraryRef} className="ah-library" aria-label="Academic resources">    {selected && <div className="ah-panel-wrap" ref={scroller}><div className="ah-panel-tabs" role="group" aria-label="Selected file tools"><button type="button" className={panel === 'preview' ? 'active' : ''} onClick={() => setPanel('preview')}><BookOpen size={16} /> Preview</button><button type="button" className={panel === 'reviews' ? 'active' : ''} onClick={() => setPanel('reviews')}><Star size={16} /> Reviews</button><button type="button" onClick={() => setSelectedId('')}><X size={16} /> Close</button></div>{panel === 'preview' ? <ResourcePreview file={selected} links={fileLinks(selected)} onClose={() => setSelectedId('')} /> : <FileReviews file={selected} user={user} isAdmin={isAdmin} />}</div>}
       {error && <p className="ah-message" role="alert">{error}</p>}
@@ -1393,7 +1352,7 @@ export default function AcademicHubPro({ user, isAdmin = false, showToast }) {
           {normalized && !subject && searchSuggestions.length > 0 && <div className="ah-subject-grid ah-search-subjects" aria-label="Subjects matching search">{searchSuggestions.map((item) => <button key={item.code} type="button" className="ah-subject" onClick={() => openSubject(item.code)}><span className="ah-subject-icon"><BookOpen size={19} /></span><span><strong>{item.label}</strong><small>{item.count + (item.count === 1 ? ' file' : ' files')}</small></span><ArrowRight size={16} /></button>)}</div>}
           {searchSuggestions.length > 0 && <div className="ah-suggest" role="group" aria-label="Matching subjects"><span className="ah-suggest-label">Subjects found:</span>{searchSuggestions.map((s) => <button key={s.code} type="button" className="ah-suggest-chip" onClick={() => openSubject(s.code)}><BookOpen size={15} /> {s.label} · {s.count + (s.count === 1 ? ' file' : ' files')} <ArrowRight size={14} /></button>)}</div>}
           <div className="ah-results-head"><div><span className="ah-eyebrow">{activeCode ? 'Selected subject' : 'Resource collection'}</span><h3>{(activeCode && displayFolderName((codeGroups.get(activeCode) || {}).display || activeCode)) || 'All available subjects'}</h3><p>{normalized ? (searching ? 'Searching for "' + search.trim() + '"…' : 'Found ' + matches.length + ' matching resource' + (matches.length === 1 ? '' : 's') + ' for "' + search.trim() + '"') : 'Showing ' + displayed.length + ' of ' + matches.length + ' matching loaded resources'}</p></div>{activeCode && <button className="ah-secondary" type="button" onClick={backToSubjects}><ArrowLeft size={16} /> Back to subjects</button>}</div>
-          {displayed.length ? <div className="ah-resource-grid">{displayed.map((file) => <ResourceCard key={file.id} file={file} isAdmin={isAdmin} onDelete={del} onPreview={(f) => openPanel(f, 'preview')} onReviews={(f) => openPanel(f, 'reviews')} onDownload={download} downloadStatus={downloadStatus[file.id]} />)}</div> : <div className="ah-empty"><FileArchive size={30} />{normalized ? (deepSearching ? <><h3>Searching the entire library…</h3><p>{'Scanning every uploaded file for "' + search.trim() + '". Results appear automatically — no need to load more by hand.'}</p></> : <><h3>{'No files found for "' + search.trim() + '"'}</h3><p>The whole library was searched. Try different keywords, a subject chip above, or browse the folders.</p><button className="ah-secondary" type="button" onClick={clearSearch}>Clear search</button><NotFoundHelp /></>) : <><h3>No matching files in this loaded batch</h3><p>Try a subject chip above, another search, or load more resources. You can also check the existing Academic Hub administrator tools for new uploads.</p>{hasMore && !deepSearching && !bgLoading && <button className="ah-primary" type="button" disabled={loadingMore} onClick={more}>{loadingMore ? 'Loading more files…' : 'Load more resources'}</button>}</>}</div>}
+          {displayed.length ? <div className="ah-resource-grid">{displayed.map((file) => <ResourceCard key={file.id} file={file} onPreview={(f) => openPanel(f, 'preview')} onReviews={(f) => openPanel(f, 'reviews')} onDownload={download} downloadStatus={downloadStatus[file.id]} />)}</div> : <div className="ah-empty"><FileArchive size={30} />{normalized ? (deepSearching ? <><h3>Searching the entire library…</h3><p>{'Scanning every uploaded file for "' + search.trim() + '". Results appear automatically — no need to load more by hand.'}</p></> : <><h3>{'No files found for "' + search.trim() + '"'}</h3><p>The whole library was searched. Try different keywords, a subject chip above, or browse the folders.</p><button className="ah-secondary" type="button" onClick={clearSearch}>Clear search</button><NotFoundHelp /></>) : <><h3>No matching files in this loaded batch</h3><p>Try a subject chip above, another search, or load more resources.</p>{hasMore && !deepSearching && !bgLoading && <button className="ah-primary" type="button" disabled={loadingMore} onClick={more}>{loadingMore ? 'Loading more files…' : 'Load more resources'}</button>}</>}</div>}
           {matches.length > displayed.length && <button className="ah-secondary ah-load" type="button" onClick={() => setVisible((n) => n + 18)}>Show more matching files <ArrowRight size={16} /></button>}
           {hasMore && !deepSearching && !bgLoading && <button className="ah-primary ah-load" type="button" disabled={loadingMore} onClick={more}>{loadingMore ? 'Loading more files…' : 'Load next ' + PAGE_SIZE + ' resources'} <ArrowRight size={16} /></button>}
         </>}
@@ -1405,7 +1364,7 @@ export default function AcademicHubPro({ user, isAdmin = false, showToast }) {
 
     {!subject && <section className="ah-outro"><div><span className="ah-eyebrow">Continue your learning</span><h2>Your next step is one useful resource away</h2><p>Select a subject, open a resource, record the concepts you need to revise and practice explaining them in your own words. Return to this hub for more files or use the existing exam-preparation tools for additional practice.</p></div><a href="/?page=exam-prep">Go to Exam Prep <ArrowRight size={17} /></a></section>}
     {!subject && <section className="ah-seo-content" aria-label="About VU study resources"><div className="ah-section-heading"><span className="ah-eyebrow">Study resources guide</span><h2>Free VU Study Material, Handouts and Past Papers</h2></div><div className="ah-seo-text"><p>EduNexus Academic Hub is your complete library of Virtual University study resources. Browse subject-wise folders containing handouts, solved past papers, MCQs with answers, and subjective questions — all organized by course code like MTH301, CS101, ENG201 and more. Whether you need complete handouts for a subject, midterm MCQs for quick revision, or final term subjective solved questions, you will find them here.</p><p>Every file in our library is free to preview online and download. We cover all major VU subjects across Computer Science, Mathematics, English, Pakistan Studies, Management and more. Our collection grows regularly with new uploads from students and our team. Use the search box to find resources by subject code, topic or keyword. Each subject folder shows exactly how many files are available, so you always know what to expect before opening it.</p><p>For the best exam preparation, combine these study files with our MCQ practice bank and real student paper reviews. Start with handouts to understand concepts, practice with MCQs to test yourself, and read paper reviews to know what actually appears in VU exams. This three-step approach has helped thousands of Virtual University students score higher in both midterm and final term examinations.</p></div></section>}
-    {!subject && <section className="ah-intro" aria-label="About the Academic Hub"><div className="ah-section-heading"><span className="ah-eyebrow">One library · multiple ways to learn</span><h2>Find the right material for your next study session</h2></div><p>The Academic Hub brings EduNexus resources into a subject-first experience. Instead of opening many folders and unrelated websites, begin with a course code and work through the available materials in one place. Each file card provides its title, subject and available viewing options, while the review panel gives students room to share useful feedback about a specific resource.</p><p>New uploads appear in the library as they become available. The page initially loads a manageable batch for faster rendering and lets you bring in additional files as needed. Counts shown on each folder reflect the full library, with related folders merged under one course code. Use the existing administrator upload tools to keep adding folders, documents and links without changing the original storage system.</p></section>}
+    {!subject && <section className="ah-intro" aria-label="About the Academic Hub"><div className="ah-section-heading"><span className="ah-eyebrow">One library · multiple ways to learn</span><h2>Find the right material for your next study session</h2></div><p>The Academic Hub brings EduNexus resources into a subject-first experience. Instead of opening many folders and unrelated websites, begin with a course code and work through the available materials in one place. Each file card provides its title, subject and available viewing options, while the review panel gives students room to share useful feedback about a specific resource.</p><p>New uploads appear in the library as they become available. The page initially loads a manageable batch for faster rendering and lets you bring in additional files as needed. Counts shown on each folder reflect the full library, with related folders merged under one course code.</p></section>}
     {!subject && <section className="ah-intro" aria-label="Original subject study guides"><div className="ah-section-heading"><span className="ah-eyebrow">Learn before downloading</span><h2>Original subject explanations and worked examples</h2></div><p>Read an independently written explanation before choosing a PDF. These guides cover general course concepts; verify current syllabus and assignment requirements with your institution.</p><div className="ah-actions">{EDITORIAL_GUIDES.map(([code,label,slug]) => <a className="ah-secondary" key={code} href={'/learning/' + code.toLowerCase() + '/' + slug}>{label} <ArrowRight size={15} /></a>)}</div></section>}
     <p className="ah-disclaimer">EduNexus is an independent student resource platform, not an official Virtual University service. Materials and student opinions may be incomplete or outdated; verify current course requirements with your institution. External file hosts control access and final download behavior.</p>
     <ConfirmUI />

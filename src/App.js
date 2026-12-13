@@ -2380,6 +2380,8 @@ const AcademicTab = ({ theme, user, showToast }) => {
   const [files, setFiles] = useState([]);
   const [deleteById, setDeleteById] = useState('');
   const [deletingById, setDeletingById] = useState(false);
+  const [recalcArmed, setRecalcArmed] = useState(false);
+  const [recalculating, setRecalculating] = useState(false);
 
   const [editingFolder, setEditingFolder] = useState(null);
   const [editingName, setEditingName] = useState("");
@@ -2420,6 +2422,20 @@ const AcademicTab = ({ theme, user, showToast }) => {
     const unsub = subscribeFiles({ limit: 10000, onInvalidate: refreshFiles });
     return () => { alive = false; unsub(); };
   }, []);
+
+  const handleRecalculateFolderCounts = async () => {
+    if (recalculating) return;
+    if (!recalcArmed) { setRecalcArmed(true); showToast('Click "Recalculate folder counts" again to confirm. This reads all file records once.', 'info'); return; }
+    setRecalcArmed(false); setRecalculating(true);
+    try {
+      const { items } = await listFiles({ limit: 10000, activeOnly: false });
+      const counts = {};
+      items.forEach((f) => { const k = String(f.subject || '').trim(); if (k) counts[k] = (counts[k] || 0) + 1; });
+      await setMetaDoc('folders', { fileCounts: counts }, { merge: true });
+      showToast('Folder counts recalculated: ' + items.length + ' files across ' + Object.keys(counts).length + ' folders.', 'success');
+    } catch (e) { showToast('Count recalculation failed: ' + (e?.message || 'error'), 'error'); }
+    finally { setRecalculating(false); }
+  };
 
   const saveFoldersToDb = async (updatedSubjects) => {
     // sirf custom folders ko db me rakho
@@ -2778,6 +2794,9 @@ const AcademicTab = ({ theme, user, showToast }) => {
             <h3 className={`font-bold ${theme.text} text-lg`}>Manage study files</h3>
             <p className={`text-sm ${theme.textMuted}`}>{files.length} resources in the existing library. Search, open/download, rename, reassign or remove a listing.</p>
           </div>
+          <button type="button" onClick={handleRecalculateFolderCounts} disabled={recalculating} className="px-4 py-2 rounded-xl border text-sm font-bold">
+            {recalculating ? 'Recalculating…' : recalcArmed ? 'Click again to confirm recalculation' : 'Recalculate folder counts'}
+          </button>
           <label className="edx-admin-file-search">
             <Search size={18} aria-hidden="true"/>
             <span className="sr-only">Search study files</span>
