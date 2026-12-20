@@ -94,7 +94,7 @@ export function renderFooter() {
       <section><h2>Study Tools</h2><nav class="site-footer-links" aria-label="Footer study tools"><a href="/?page=flashcards">AI Flashcards</a><a href="/?page=planner">Study Planner</a><a href="/?page=aiquiz">AI Quiz Generator</a><a href="/?page=exam-prep">MCQ Bank &amp; Paper Reviews</a></nav></section>
       <section><h2>Contact &amp; Support</h2><div class="site-footer-contact"><a href="https://mail.google.com/mail/u/0/?view=cm&amp;fs=1&amp;to=a.m.a63425@gmail.com&amp;su=EduNexus%20Support%20Request" rel="noopener noreferrer">${mailIcon}<span>a.m.a63425@gmail.com</span></a><p>For study help only (no official VU support).</p></div></section>
     </div>
-    <div class="site-footer-bottom"><span>© ${year} EduNexus · Developed by Asad Amanat Ali.</span><div><a href="/?page=privacy">Privacy Policy</a><a href="/?page=terms">Terms of Service</a><span>Made for students · Light &amp; Dark mode supported</span></div></div>
+    <div class="site-footer-bottom"><span>© ${year} EduNexus · Developed by Asad Amanat Ali.</span><div><a href="/about">About Us</a><a href="/contact">Contact Us</a><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a><span>Made for students · Light &amp; Dark mode supported</span></div></div>
   </div></footer>`;
 }
 
