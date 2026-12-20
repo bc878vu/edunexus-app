@@ -24,7 +24,10 @@ const MAX_ROUTES = 60;
 
 // SPA pages that always get a static file, even if the sitemap omits them.
 const FIXED_ROUTES = [
-  '/', '/exam-prep', '/mcq-bank', '/paper-reviews', '/test-papers', '/vu-notes', '/articles', '/quizzes', '/cgpa-calculator',
+  '/', '/exam-prep', '/mcq-bank', '/paper-reviews', '/test-papers', '/course-tests', '/vu-notes', '/handouts', '/academic',
+  '/articles', '/quizzes', '/ai-tools', '/cgpa-calculator', '/live-projects',
+  '/study-guides', '/vu-notes-guide', '/past-papers-guide', '/exam-preparation',
+  '/cgpa-guide', '/ai-study-tools', '/student-resources',
   '/about', '/contact', '/privacy', '/terms', '/forum', '/tutorials'
 ];
 
@@ -123,7 +126,7 @@ function routeSeo(route) {
   }
   // Test Papers has its own identity (same rule as the SPA writer): the
   // exam-prep "Solved MCQs" title must not leak onto test-paper pages.
-  if (pathname === '/test-papers') {
+  if (pathname === '/test-papers' || pathname === '/course-tests') {
     bank = null;
     const subject = subjectRaw.toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (subject && termLabel) {
@@ -140,7 +143,7 @@ function routeSeo(route) {
     }
   }
   // Test-paper pages canonicalize to themselves, not to the MCQ bank page.
-  const canonical = pathname === '/test-papers'
+  const canonical = (pathname === '/test-papers' || pathname === '/course-tests')
     ? SITE + '/test-papers' + (search || '')
     : SITE + canonicalPath(page, search, { subject: subjectRaw, term: termRaw });
   const image = page === 'portfolio' ? SITE + '/portfolio-og.jpg?v=2'
@@ -149,9 +152,81 @@ function routeSeo(route) {
     : SITE + '/logo-wide.jpg';
   // The list page is a catalogue of papers (CollectionPage); a subject
   // pattern page stays the exam-prep WebApplication type.
-  const schemaType = pathname === '/test-papers' && !subjectRaw ? 'CollectionPage' : data[3];
+  const schemaType = (pathname === '/test-papers' || pathname === '/course-tests') && !subjectRaw ? 'CollectionPage' : data[3];
   return { page, pathParams, title, description, keywords, canonical, image, schemaType, bank, subjectRaw };
 }
+
+
+// Original explanatory copy for the main app pages (2026-12-20 deep check):
+// articles/exam-prep/academic/forum etc. previously exposed only their meta
+// description to non-JS crawlers. Keyed by route pathname first, then page id.
+const PAGE_INTROS = {
+  '/': [
+    'EduNexus is a free, independent study hub built by a Virtual University student for VU students across Pakistan. Instead of hunting through scattered drives and chat forwards, you get one organised place: subject-wise handouts and notes in the Academic Hub, solved MCQ banks for quiz, midterm and final term practice, real paper reviews shared by students who already sat the exam, and practical tools such as the CGPA calculator, flashcards and a study planner.',
+    'A simple way to use EduNexus each week: read the handout lecture, test yourself in the matching MCQ bank, check recent paper reviews to see which topics repeat, and finish with flashcards for the definitions you keep forgetting. Articles and study guides explain the routines behind that loop — revision planning, past-paper practice, CGPA planning and responsible use of AI study tools — in plain language with VU examples.',
+    'EduNexus is not the official Virtual University website, so always confirm datesheets, results and official notices through university channels. Everything here is free, works on a phone, and is organised by subject code so the right file is two taps away, whether you study at home, at work or on a bus.'
+  ],
+  '/academic': [
+    'The Academic Hub collects study files subject by subject: complete handouts for first reading, highlighted notes for revision, solved past papers, MCQ files and subjective question collections. Search by subject code, preview a file before downloading it, and keep one main file per subject instead of collecting ten versions of the same notes.',
+    'Use the hub with a routine, not as a download folder. Read one lecture at a time, write the definition, one example and one likely exam question in your own words, then test that lecture in the Exam Prep MCQ bank. Files are added as students share them and folders are cleaned so outdated versions do not confuse revision close to the paper.'
+  ],
+  '/handouts': [
+    'The Academic Hub collects study files subject by subject: complete handouts for first reading, highlighted notes for revision, solved past papers, MCQ files and subjective question collections. Search by subject code, preview a file before downloading it, and keep one main file per subject instead of collecting ten versions of the same notes.',
+    'Use the hub with a routine, not as a download folder. Read one lecture at a time, write the definition, one example and one likely exam question in your own words, then test that lecture in the Exam Prep MCQ bank. Files are added as students share them and folders are cleaned so outdated versions do not confuse revision close to the paper.'
+  ],
+  '/articles': [
+    'EduNexus articles are original guides written for Virtual University students: how to plan revision around a job, how to attempt midterm and final term papers, how CGPA is calculated and repaired, how to use the LMS well, and how scholarships, admissions and results processes actually work. Each article focuses on one decision a student has to make and ends with practical next steps.',
+    'New articles are published regularly during the semester, with extra attention to datesheet season, result days and admission windows. If you are short on time, start with the study guides for method, then read the article that matches your current problem — a low midterm score, a confusing paper pattern, or a course-selection decision.'
+  ],
+  '/exam-prep': [
+    'Exam Prep brings the two halves of a VU paper together. Subject-wise MCQ banks for quiz, midterm and final term let you practise objective questions with answers and explanations, while paper reviews record what students actually faced: which topics repeated, how the subjective section was split, and how difficult the paper felt.',
+    'Practise in timed sets and keep an error notebook — one line for every wrong answer explaining why the correct option wins. For subjective preparation, write full answers with a heading, definition, supporting points and an example, because the exam tests production, not recognition. Treat reviews as a priority list, not a prediction guarantee, and still cover the rest of the syllabus.'
+  ],
+  '/mcq-bank': [
+    'The MCQ bank collects the most important and repeated solved MCQs for VU subjects, organised by subject and term — quiz, midterm and final term. Every question carries its correct answer so you can check yourself immediately and note the concept behind each mistake.',
+    'MCQs reward recognition and speed, so practise in timed sets rather than reading answers passively. Flag doubtful questions, return to them with leftover minutes, and redo the questions you previously got wrong in the last week before the paper. Pair the bank with handout reading: the bank shows what is asked, the handout explains why.'
+  ],
+  '/paper-reviews': [
+    'Paper reviews are short reports shared by VU students after sitting their exams: the paper pattern, the topics that were asked, the balance between objective and subjective sections, and how difficult the paper felt. Reading several reviews for your subject shows which topics repeat and how questions are phrased.',
+    'Use reviews as a priority list for revision, not as a guess paper. Revise repeated topics first, then cover the remaining syllabus so an unexpected question cannot hurt you. If you have sat a paper recently, sharing your own review takes a minute and helps the next student plan with real information instead of rumours.'
+  ],
+  '/test-papers': [
+    'Test papers let you sit a practice paper built from verified MCQs and subjective questions with model answers, timed like the real Virtual University paper. Choose your subject and term, attempt the paper without notes, then mark it honestly: every lost mark is either never studied, studied but forgot, or understood but written badly — and each needs a different fix.',
+    'A weekly routine of one timed paper, two fully written subjective answers and one review-based priority list converts last-night panic into steady, measurable progress across the semester.'
+  ],
+  '/course-tests': [
+    'Test papers let you sit a practice paper built from verified MCQs and subjective questions with model answers, timed like the real Virtual University paper. Choose your subject and term, attempt the paper without notes, then mark it honestly: every lost mark is either never studied, studied but forgot, or understood but written badly — and each needs a different fix.',
+    'A weekly routine of one timed paper, two fully written subjective answers and one review-based priority list converts last-night panic into steady, measurable progress across the semester.'
+  ],
+  '/ai-tools': [
+    'The AI study tools help you learn from your own material: generate a practice quiz from a lecture you have read, turn your notes into flashcards for active recall, and spread revision across the week with the study planner. Used after reading, they supply practice material while you supply the effort — the combination that builds memory.',
+    'Keep the line clear: explanations and practice are good uses; submitting generated text as your own assignment, GDB or project work is not, and help during a live assessed quiz is misconduct. AI answers can also be confident and wrong, so verify definitions, formulas and dates against your handout before memorising them.'
+  ],
+  '/quizzes': [
+    'The AI study tools help you learn from your own material: generate a practice quiz from a lecture you have read, turn your notes into flashcards for active recall, and spread revision across the week with the study planner. Used after reading, they supply practice material while you supply the effort — the combination that builds memory.',
+    'Keep the line clear: explanations and practice are good uses; submitting generated text as your own assignment, GDB or project work is not, and help during a live assessed quiz is misconduct. AI answers can also be confident and wrong, so verify definitions, formulas and dates against your handout before memorising them.'
+  ],
+  '/cgpa-calculator': [
+    'Your CGPA is the credit-hour-weighted average of grade points across all semesters completed so far, which is why a heavy-credit course moves the average more than a light one and why early semesters still matter later. The EduNexus calculator lets you enter expected grades and see the effect before the semester starts.',
+    'Try three scenarios before choosing courses — your target, a realistic middle and a worst case. If the worst case still keeps you above the threshold you need for scholarships or graduation, your course load is safe; if not, adjust now while adjustment is free. Protect easy courses from neglect, because easy A grades are the cheapest CGPA repair available.'
+  ],
+  '/forum': [
+    'The EduNexus forum is where VU students ask study questions, discuss subjects, share notes and help each other understand difficult lectures. A good question names the subject code, the lecture or topic, and what you have already tried — that gets you a useful answer faster than a screenshot with no context.',
+    'Keep discussion respectful and academic: explain concepts, share study methods and point to resources, but do not ask others to complete assessed work for you. Official deadlines, results and policies should always be confirmed through university channels, not forum posts.'
+  ],
+  '/tutorials': [
+    'Tutorial videos walk through the practical skills VU students need: using the LMS, downloading lectures for offline study, active recall and spaced repetition, note-making from handouts, and exam-day routines. Watching one short tutorial and applying it to your current subject beats collecting videos you never open again.',
+    'Pair each tutorial with action — set up your revision sheet while you watch, or test the method on one lecture the same day. The study guides on EduNexus cover the same methods in written form if you prefer reading.'
+  ],
+  '/live-projects': [
+    'Live projects are working web apps published online by the EduNexus creator, including EduNexus itself and other student-focused tools. Each project is a real, usable product rather than a screenshot, so you can open it, try it on your phone and see how the pieces fit together.',
+    'For students learning web development, these projects show what a complete build looks like: a real problem, a simple interface, and steady improvement based on user feedback. The portfolio page carries more detail about the creator, skills and experience behind them.'
+  ],
+  '/portfolio': [
+    'Asad Amanat Ali is a software engineering student and web developer from Pakistan, and the creator of EduNexus — the free study hub used by Virtual University students for notes, MCQ banks, paper reviews and study tools. This portfolio collects his projects, skills and experience in one place.',
+    'His work focuses on practical products for students and small businesses: study platforms, calculators, billing and record-keeping tools, and content systems. Each project listed here is live and usable, built end to end and improved from real user feedback rather than left as a classroom demo.'
+  ]
+};
 
 // ---- static content block ----------------------------------------------------
 function staticBlock(route, seo, banks) {
@@ -167,7 +242,7 @@ function staticBlock(route, seo, banks) {
   const trustKey = String(route.pathname || '').replace(/^\//, '');
   if (TRUST_PAGES[trustKey]) {
     addLink('/', 'Home');
-    addLink('/vu-notes', 'VU notes & handouts');
+    addLink('/handouts', 'VU notes & handouts');
     addLink('/exam-prep', 'Exam MCQ banks');
     addLink('/articles', 'Study guides & articles');
     for (const key of ['about', 'contact', 'privacy', 'terms']) {
@@ -197,7 +272,7 @@ function staticBlock(route, seo, banks) {
         addLink(bank.route.pathname, bank.seo.bank.subject + ' ' + bank.seo.bank.termLabel + ' MCQs');
       }
     }
-    addLink('/vu-notes', 'VU notes & handouts library');
+    addLink('/handouts', 'VU notes & handouts library');
   } else if (seo.page === 'academic' && seo.subjectRaw) {
     const subject = displaySubjectName(seo.subjectRaw);
     h1 = subject + ' Notes, Handouts & Past Papers';
@@ -205,20 +280,23 @@ function staticBlock(route, seo, banks) {
       'Browse ' + subject + ' study material on EduNexus: organized notes, handouts and past-paper resources for Virtual University students.',
       'Open the subject view to search files, preview documents before downloading, and read student reviews about each resource.'
     ];
-    addLink('/vu-notes', 'All subjects');
+    addLink('/handouts', 'All subjects');
     addLink('/exam-prep', 'Exam MCQ banks');
   } else {
     h1 = seo.title.split('|')[0].trim();
-    paragraphs = [seo.description];
-    if (seo.page === 'home') {
-      paragraphs.push('EduNexus brings the library, exam preparation banks, quizzes, CGPA calculator and study tools together in one place built for Virtual University students.');
-    }
+    paragraphs = [seo.description, ...(PAGE_INTROS[route.pathname] || [])];
     addLink('/', 'Home');
-    addLink('/vu-notes', 'VU notes & handouts');
+    addLink('/handouts', 'VU notes & handouts');
     addLink('/exam-prep', 'Exam MCQ banks');
-    addLink('/quizzes', 'AI quiz generator');
+    addLink('/paper-reviews', 'Paper reviews');
+    addLink('/ai-tools', 'AI quiz generator');
     addLink('/cgpa-calculator', 'CGPA calculator');
     addLink('/articles', 'Study guides & articles');
+    addLink('/study-guides', 'Study guides');
+    addLink('/about', 'About EduNexus');
+    addLink('/contact', 'Contact');
+    addLink('/privacy', 'Privacy Policy');
+    addLink('/terms', 'Terms of Service');
   }
   const linkHtml = links.length
     ? '<nav aria-label="Related pages"><p>Related: ' + links.join(' · ') + '</p></nav>'
@@ -336,7 +414,7 @@ function staticBlock(route, seo, banks) {
     + '<div class="edx-blob edx-blob-3" aria-hidden="true"></div>'
     + '<div class="edx-boot-inner">'
     + '<div class="edx-boot-top"><a class="edx-boot-logo" href="/"><span class="edx-boot-logo-mark">🎓</span>EduNexus</a>'
-    + '<a class="edx-boot-pill" href="/vu-notes">Browse library</a></div>'
+    + '<a class="edx-boot-pill" href="/handouts">Browse library</a></div>'
     + '<section class="edx-boot-hero"><span class="edx-boot-kicker">Virtual University Study Hub</span>'
     + '<h1>' + escapeHtml(h1) + '</h1>'
     + '<p class="edx-boot-desc">' + escapeHtml(paragraphs[0] || '') + '</p>'
