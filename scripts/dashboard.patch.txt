@@ -135,15 +135,33 @@ const HomePage = ({setPage, theme, showToast, user}) => {
     { label: 'Revise 10 flashcards', target: 'flashcards' },
   ];
 
+  // Animated stat counter (counts up when the value arrives).
+  const AnimatedCounter = ({ value }) => {
+    const [shown, setShown] = useState(0);
+    useEffect(() => {
+      const target = Number(value) || 0;
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setShown(target); return; }
+      let raf; const start = performance.now(); const dur = 1100;
+      const tick = (now) => {
+        const t = Math.min(1, (now - start) / dur);
+        setShown(Math.round(target * (1 - Math.pow(1 - t, 3))));
+        if (t < 1) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+      return () => cancelAnimationFrame(raf);
+    }, [value]);
+    return <span className="edx-counter">{shown.toLocaleString()}</span>;
+  };
+
   return (
     <div className="animate-fade-in pb-10">
       <PinnedAd />
-      <section className="relative overflow-hidden rounded-[2rem] border border-indigo-200/60 dark:border-indigo-900/60 bg-slate-950 text-white shadow-2xl">
-        <div className="absolute inset-0 opacity-50 pointer-events-none"><div className="absolute -top-24 -right-20 h-72 w-72 rounded-full bg-indigo-500/30 blur-3xl animate-pulse" /><div className="absolute -bottom-28 -left-20 h-80 w-80 rounded-full bg-violet-500/25 blur-3xl" /><div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,.045)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.045)_1px,transparent_1px)] bg-[size:36px_36px]" /></div>
+      <section className="edx-hero relative overflow-hidden rounded-[2rem] border border-indigo-200/60 dark:border-indigo-900/60 bg-slate-950 text-white shadow-2xl">
+        <div className="edx-hero-particles absolute inset-0 opacity-60 pointer-events-none" aria-hidden="true" /><div className="absolute inset-0 opacity-50 pointer-events-none"><div className="absolute -top-24 -right-20 h-72 w-72 rounded-full bg-indigo-500/30 blur-3xl animate-pulse" /><div className="absolute -bottom-28 -left-20 h-80 w-80 rounded-full bg-violet-500/25 blur-3xl" /><div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,.045)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.045)_1px,transparent_1px)] bg-[size:36px_36px]" /></div>
         <div className="relative grid lg:grid-cols-[1.3fr_.7fr] gap-8 p-6 sm:p-8 lg:p-10">
           <div className="flex flex-col justify-center">
             <div className="inline-flex w-fit items-center gap-2 rounded-full border border-indigo-300/20 bg-white/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[.18em] text-indigo-200"><span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" /> Student command center</div>
-            <h1 className="mt-5 text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.03]">Welcome back, <span className="bg-gradient-to-r from-indigo-300 via-sky-300 to-violet-300 bg-clip-text text-transparent">{firstName}</span>.</h1>
+            <h1 className="edx-hero-title mt-5 text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.03]">Welcome back, <span className="bg-gradient-to-r from-indigo-300 via-sky-300 to-violet-300 bg-clip-text text-transparent">{firstName}</span>.</h1>
             <p className="mt-5 max-w-2xl text-base sm:text-lg leading-8 text-slate-300">Everything you need to study, practice, revise and stay connected — organized into one responsive EduNexus workspace.</p>
             <div className="mt-7 flex flex-col sm:flex-row gap-3">
               <button onClick={() => setPage('aiquiz')} className="group inline-flex items-center justify-center gap-2 rounded-2xl bg-white px-5 py-3.5 font-extrabold text-slate-950 shadow-xl hover:-translate-y-1"><Sparkles size={19} /> MCQZ Bank <ArrowRight size={17} className="transition-transform group-hover:translate-x-1" /></button>
@@ -152,11 +170,19 @@ const HomePage = ({setPage, theme, showToast, user}) => {
             </div>
             <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-400"><span className="inline-flex items-center gap-2"><Shield size={14} className="text-emerald-400" /> Live workspace</span><span className="inline-flex items-center gap-2"><Zap size={14} className="text-yellow-300" /> Fast navigation</span><span className="inline-flex items-center gap-2"><Activity size={14} className="text-sky-300" /> Dynamic data</span>{lastUpdated && <span>Updated {lastUpdated.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}</span>}</div>
           </div>
-          <div className="relative min-h-[280px] lg:min-h-[340px] flex items-center justify-center"><div className="absolute h-56 w-56 sm:h-64 sm:w-64 rounded-full border border-indigo-300/15" /><div className="absolute h-44 w-44 sm:h-52 sm:w-52 rounded-full border border-violet-300/20 animate-[spin_18s_linear_infinite]" /><div className="absolute h-32 w-32 sm:h-40 sm:w-40 rounded-full bg-gradient-to-br from-indigo-500/70 via-violet-500/50 to-sky-400/40 blur-sm shadow-[0_0_80px_rgba(99,102,241,.55)]" /><div className="relative h-24 w-24 sm:h-28 sm:w-28 rounded-[2rem] rotate-6 bg-white/10 backdrop-blur-xl border border-white/20 flex items-center justify-center shadow-2xl"><GraduationCap size={52} className="-rotate-6 text-white" /></div><div className="absolute top-3 right-4 sm:right-10 rounded-2xl border border-white/10 bg-white/10 backdrop-blur-md px-3 py-2 text-xs font-bold animate-float"><span className="text-emerald-300">●</span> Learning live</div><div className="absolute bottom-6 left-2 sm:left-8 rounded-2xl border border-white/10 bg-white/10 backdrop-blur-md px-3 py-2 text-xs font-bold animate-float-delay"><span className="text-sky-300">↗</span> Keep moving</div><div className="absolute top-1/2 right-0 sm:right-4 -translate-y-1/2 rounded-2xl border border-white/10 bg-white/10 backdrop-blur-md px-3 py-2 text-xs font-bold"><Sparkles size={13} className="inline mr-1 text-yellow-300" /> AI ready</div></div>
+          <div className="relative flex items-center justify-center">
+            <figure className="edx-banner-card relative w-full max-w-[560px] overflow-hidden rounded-3xl border border-white/15 bg-slate-900">
+              <video src="/edunexus-banner.mp4" poster="/edunexus-banner-poster.jpg" autoPlay muted loop playsInline preload="metadata" aria-label="EduNexus animated banner" />
+              <img src="/edunexus-banner-poster.jpg" alt="EduNexus — VU Study" className="hidden" />
+              <figcaption className="absolute left-3 top-3 rounded-full border border-white/15 bg-slate-950/60 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-sky-200 backdrop-blur-md">EduNexus Live</figcaption>
+            </figure>
+            <div className="absolute -bottom-3 left-4 rounded-2xl border border-white/10 bg-white/10 backdrop-blur-md px-3 py-2 text-xs font-bold animate-float"><span className="text-emerald-300">●</span> Learning live</div>
+            <div className="absolute -top-3 right-4 rounded-2xl border border-white/10 bg-white/10 backdrop-blur-md px-3 py-2 text-xs font-bold"><Sparkles size={13} className="inline mr-1 text-yellow-300" /> AI ready</div>
+          </div>
         </div>
       </section>
 
-      <section className="mt-7 grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">{statCards.map((item) => { const Icon = item.icon; return <button type="button" key={item.label} onClick={() => item.page === 'highlights' ? document.getElementById('campus-highlights')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : setPage(item.page)} aria-label={item.label + ' kholein'} className={`group relative overflow-hidden rounded-2xl border ${theme.border} ${theme.card} p-4 sm:p-5 shadow-sm hover:shadow-xl hover:-translate-y-1 cursor-pointer text-left w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500`}><div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${item.tone}`} /><div className="flex items-start justify-between gap-3"><div><p className={`text-xs font-bold uppercase tracking-wider ${theme.textMuted}`}>{item.label}</p><p className={`mt-2 text-2xl sm:text-3xl font-black ${theme.text}`}>{statsLoading ? <span className="inline-block h-8 w-12 rounded-lg bg-slate-200 dark:bg-slate-800 animate-pulse" /> : item.value}</p><p className={`mt-1 text-xs ${theme.textMuted}`}>{item.helper}</p></div><div className={`h-11 w-11 shrink-0 rounded-2xl bg-gradient-to-br ${item.tone} text-white flex items-center justify-center shadow-lg group-hover:rotate-3`}><Icon size={21} /></div></div></button>; })}</section>
+      <section className="mt-7 grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">{statCards.map((item) => { const Icon = item.icon; return <button type="button" key={item.label} onClick={() => item.page === 'highlights' ? document.getElementById('campus-highlights')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : setPage(item.page)} aria-label={'Open ' + item.label} className={`group relative overflow-hidden rounded-2xl border ${theme.border} ${theme.card} p-4 sm:p-5 shadow-sm hover:shadow-xl hover:-translate-y-1 cursor-pointer text-left w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500`}><div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${item.tone}`} /><div className="flex items-start justify-between gap-3"><div><p className={`text-xs font-bold uppercase tracking-wider ${theme.textMuted}`}>{item.label}</p><p className={`mt-2 text-2xl sm:text-3xl font-black ${theme.text}`}>{statsLoading ? <span className="inline-block h-8 w-12 rounded-lg bg-slate-200 dark:bg-slate-800 animate-pulse" /> : <AnimatedCounter value={item.value} />}</p><p className={`mt-1 text-xs ${theme.textMuted}`}>{item.helper}</p></div><div className={`h-11 w-11 shrink-0 rounded-2xl bg-gradient-to-br ${item.tone} text-white flex items-center justify-center shadow-lg group-hover:rotate-3`}><Icon size={21} /></div></div></button>; })}</section>
 
       <section className="mt-10"><div className="flex items-end justify-between gap-4 mb-5"><div><p className={`text-xs font-black uppercase tracking-[.2em] ${theme.accent}`}>Quick launch</p><h2 className={`mt-1 text-2xl sm:text-3xl font-black ${theme.text}`}>Your study toolkit</h2></div><span className={`hidden sm:inline text-sm ${theme.textMuted}`}>Choose a task and jump straight in.</span></div><div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">{quickCards.map((card) => { const Icon = card.icon; return <button key={card.id} onClick={() => setPage(card.id)} className={`group relative overflow-hidden text-left rounded-3xl p-5 min-h-[205px] bg-gradient-to-br ${card.gradient} text-white shadow-lg hover:shadow-2xl hover:-translate-y-2`}><div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-white/10 transition-transform duration-500 group-hover:scale-150" /><div className="relative flex h-full flex-col"><div className="flex items-center justify-between"><span className="h-12 w-12 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center border border-white/10"><Icon size={24} /></span><ArrowRight size={19} className="transition-transform group-hover:translate-x-1" /></div><div className="mt-auto pt-8"><span className="inline-flex rounded-full bg-white/15 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider">{card.badge}</span><h3 className="mt-2 text-xl font-black">{card.title}</h3><p className="mt-1 text-sm leading-6 text-white/80">{card.description}</p></div></div></button>; })}</div></section>
 

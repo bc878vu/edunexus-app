@@ -25,3 +25,13 @@ const dashboard = fs.readFileSync('scripts/dashboard.patch.txt', 'utf8');
 source = source.slice(0, start) + dashboard + '\n\n' + source.slice(end);
 fs.writeFileSync(file, source, 'utf8');
 console.log('EduNexus responsive dashboard upgrade applied.');
+
+// Banner assets are stored as base64 text so they can travel through the
+// text-only GitHub push path; decode them into public/ before every build.
+for (const [src, dest] of [
+  ['public/edunexus-banner.mp4.b64.txt', 'public/edunexus-banner.mp4'],
+  ['public/edunexus-banner-poster.jpg.b64.txt', 'public/edunexus-banner-poster.jpg'],
+]) {
+  if (fs.existsSync(src)) fs.writeFileSync(dest, Buffer.from(fs.readFileSync(src, 'utf8').trim(), 'base64'));
+}
+console.log('EduNexus banner assets decoded.');

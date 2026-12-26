@@ -12,6 +12,7 @@ import './content-hub-links.css';
 import './admin-content-manager.css';
 import './ui-layer-fix.css';
 import './responsive-hardening.css';
+import './site-animations.css';
 import './admin-resource-manager-v2.css';
 import './firebase-console';
 import App from './App';
